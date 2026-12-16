@@ -1,0 +1,117 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidUserProfile(data) {
+      return data.userId is string &&
+             data.userId == request.auth.uid &&
+             data.displayName is string &&
+             data.displayName.size() <= 80 &&
+             data.appearanceMode is string &&
+             data.appearanceMode in ['SYSTEM', 'DARK', 'LIGHT'] &&
+             data.defaultCurrency is string &&
+             data.defaultCurrency.size() == 3 &&
+             data.defaultCurrency.matches('^[A-Z]{3}$') &&
+             data.angleUnit is string &&
+             data.angleUnit in ['DEG', 'RAD'] &&
+             data.createdAt is timestamp &&
+             data.createdAt <= request.time &&
+             data.updatedAt is timestamp &&
+             data.updatedAt <= request.time;
+    }
+
+    function isValidCalculation(data) {
+      return data.userId is string &&
+             data.userId == request.auth.uid &&
+             data.category is string &&
+             data.category in ['CALCULATOR', 'CONVERTER', 'FINANCE', 'UTILITY'] &&
+             data.toolId is string &&
+             data.toolId.size() >= 1 &&
+             data.toolId.size() <= 40 &&
+             data.toolName is string &&
+             data.toolName.size() >= 1 &&
+             data.toolName.size() <= 80 &&
+             data.expression is string &&
+             data.expression.size() >= 1 &&
+             data.expression.size() <= 300 &&
+             data.result is string &&
+             data.result.size() >= 1 &&
+             data.result.size() <= 200 &&
+             (!('note' in data) || (data.note is string && data.note.size() <= 300)) &&
+             data.createdAt is timestamp &&
+             data.createdAt <= request.time &&
+             data.updatedAt is timestamp &&
+             data.updatedAt <= request.time;
+    }
+
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+
+      allow create: if isSignedIn() &&
+                       isValidId(userId) &&
+                       request.auth.uid == userId &&
+                       incoming().keys().hasAll(['userId', 'displayName', 'appearanceMode', 'defaultCurrency', 'angleUnit', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'displayName', 'appearanceMode', 'defaultCurrency', 'angleUnit', 'createdAt', 'updatedAt']) &&
+                       isValidUserProfile(incoming());
+
+      allow update: if isSignedIn() &&
+                       isValidId(userId) &&
+                       request.auth.uid == userId &&
+                       isValidUserProfile(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'appearanceMode', 'defaultCurrency', 'angleUnit', 'updatedAt']);
+
+      allow delete: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+
+      match /calculations/{calcId} {
+        allow list: if isSignedIn() && request.auth.uid == userId;
+
+        allow get, delete: if isSignedIn() &&
+                              isValidId(userId) &&
+                              isValidId(calcId) &&
+                              request.auth.uid == userId;
+
+        allow create: if isSignedIn() &&
+                         isValidId(userId) &&
+                         isValidId(calcId) &&
+                         request.auth.uid == userId &&
+                         incoming().keys().hasAll(['userId', 'category', 'toolId', 'toolName', 'expression', 'result', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'category', 'toolId', 'toolName', 'expression', 'result', 'note', 'createdAt', 'updatedAt']) &&
+                         isValidCalculation(incoming());
+
+        allow update: if isSignedIn() &&
+                         isValidId(userId) &&
+                         isValidId(calcId) &&
+                         request.auth.uid == userId &&
+                         isValidCalculation(incoming()) &&
+                         incoming().userId == existing().userId &&
+                         incoming().category == existing().category &&
+                         incoming().toolId == existing().toolId &&
+                         incoming().toolName == existing().toolName &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['expression', 'result', 'note', 'updatedAt']);
+      }
+    }
+  }
+}

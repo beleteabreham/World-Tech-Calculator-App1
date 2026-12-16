@@ -1,0 +1,593 @@
+package com.example.ui.screens
+
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.ContentCopy
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.example.data.model.ToolCatalog
+import com.example.data.model.ToolDescriptor
+import com.example.ui.state.CalculatorUiState
+import com.example.ui.theme.DmMonoFontFamily
+import com.example.ui.theme.LocalNovaColors
+
+private enum class KeyStyle {
+    NUMBER,
+    UTILITY,
+    OPERATOR,
+    EQUALS,
+    SCIENCE
+}
+
+private data class CalcKey(
+    val label: String,
+    val style: KeyStyle,
+    val tag: String,
+    val onClick: () -> Unit
+)
+
+@Composable
+fun CalculatorScreen(
+    state: CalculatorUiState,
+    angleUnit: String,
+    onToggleAngleUnit: () -> Unit,
+    onToggleScientific: (Boolean) -> Unit,
+    onToken: (String) -> Unit,
+    onClear: () -> Unit,
+    onDelete: () -> Unit,
+    onToggleSign: () -> Unit,
+    onEquals: () -> Unit,
+    onCopyResult: (String) -> Unit,
+    onOpenTool: (ToolDescriptor) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val popularTools = ToolCatalog.popularToolIds.mapNotNull { ToolCatalog.byId(it) }
+
+    BoxWithConstraints(
+        modifier = modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 16.dp, vertical = 12.dp)
+    ) {
+        val isWide = maxWidth >= 840.dp
+
+        if (isWide) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
+                verticalAlignment = Alignment.Top
+            ) {
+                CalculatorCard(
+                    state = state,
+                    angleUnit = angleUnit,
+                    onToggleAngleUnit = onToggleAngleUnit,
+                    onToggleScientific = onToggleScientific,
+                    onToken = onToken,
+                    onClear = onClear,
+                    onDelete = onDelete,
+                    onToggleSign = onToggleSign,
+                    onEquals = onEquals,
+                    onCopyResult = onCopyResult,
+                    modifier = Modifier.weight(1.5f)
+                )
+                PopularToolsPanel(
+                    tools = popularTools,
+                    onOpenTool = onOpenTool,
+                    modifier = Modifier.weight(0.75f)
+                )
+            }
+        } else {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
+                CalculatorCard(
+                    state = state,
+                    angleUnit = angleUnit,
+                    onToggleAngleUnit = onToggleAngleUnit,
+                    onToggleScientific = onToggleScientific,
+                    onToken = onToken,
+                    onClear = onClear,
+                    onDelete = onDelete,
+                    onToggleSign = onToggleSign,
+                    onEquals = onEquals,
+                    onCopyResult = onCopyResult,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                PopularToolsPanel(
+                    tools = popularTools,
+                    onOpenTool = onOpenTool,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun CalculatorCard(
+    state: CalculatorUiState,
+    angleUnit: String,
+    onToggleAngleUnit: () -> Unit,
+    onToggleScientific: (Boolean) -> Unit,
+    onToken: (String) -> Unit,
+    onClear: () -> Unit,
+    onDelete: () -> Unit,
+    onToggleSign: () -> Unit,
+    onEquals: () -> Unit,
+    onCopyResult: (String) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val novaColors = LocalNovaColors.current
+
+    Surface(
+        shape = RoundedCornerShape(18.dp),
+        color = MaterialTheme.colorScheme.surface,
+        modifier = modifier.border(
+            width = 1.dp,
+            color = MaterialTheme.colorScheme.outline,
+            shape = RoundedCornerShape(18.dp)
+        )
+    ) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            // Top bar inside card
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Surface(
+                        color = novaColors.accentTintBg,
+                        shape = RoundedCornerShape(7.dp),
+                        modifier = Modifier.border(
+                            1.dp,
+                            MaterialTheme.colorScheme.primary.copy(alpha = 0.25f),
+                            RoundedCornerShape(7.dp)
+                        )
+                    ) {
+                        Text(
+                            text = if (state.isScientific) "SCIENTIFIC" else "STANDARD",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp)
+                        )
+                    }
+
+                    Surface(
+                        color = novaColors.mintTintBg,
+                        shape = RoundedCornerShape(7.dp),
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(7.dp))
+                            .clickable(onClick = onToggleAngleUnit)
+                            .border(
+                                1.dp,
+                                novaColors.mintAccent.copy(alpha = 0.3f),
+                                RoundedCornerShape(7.dp)
+                            )
+                            .testTag("angle_unit_pill")
+                    ) {
+                        Text(
+                            text = angleUnit,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = novaColors.mintAccent,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                        )
+                    }
+                }
+
+                // Basic / Scientific mode switcher
+                Row(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(novaColors.panelInner)
+                        .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(10.dp))
+                        .padding(3.dp),
+                    horizontalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
+                    ModeChip(
+                        label = "Basic",
+                        selected = !state.isScientific,
+                        tag = "tab_basic",
+                        onClick = { onToggleScientific(false) }
+                    )
+                    ModeChip(
+                        label = "Scientific",
+                        selected = state.isScientific,
+                        tag = "tab_scientific",
+                        onClick = { onToggleScientific(true) }
+                    )
+                }
+            }
+
+            // Display panel
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(novaColors.panelInner)
+                    .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(14.dp))
+                    .padding(horizontal = 16.dp, vertical = 14.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    IconButton(
+                        onClick = { onCopyResult(state.previewResult) },
+                        modifier = Modifier
+                            .size(36.dp)
+                            .testTag("copy_calc_result")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.ContentCopy,
+                            contentDescription = "Copy result",
+                            tint = novaColors.mutedText,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+
+                    Text(
+                        text = state.expression.ifBlank { "0" },
+                        fontFamily = DmMonoFontFamily,
+                        fontSize = 15.sp,
+                        color = novaColors.mutedText,
+                        textAlign = TextAlign.End,
+                        maxLines = 1,
+                        modifier = Modifier
+                            .weight(1f)
+                            .horizontalScroll(rememberScrollState())
+                            .testTag("calc_expression")
+                    )
+                }
+
+                Text(
+                    text = state.previewResult,
+                    fontFamily = DmMonoFontFamily,
+                    fontWeight = FontWeight.Medium,
+                    fontSize = 36.sp,
+                    lineHeight = 42.sp,
+                    color = if (state.hasError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
+                    textAlign = TextAlign.End,
+                    maxLines = 1,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState())
+                        .testTag("calc_result")
+                )
+            }
+
+            // Scientific keypad row
+            AnimatedVisibility(visible = state.isScientific) {
+                val scienceRows = listOf(
+                    listOf(
+                        CalcKey("sin", KeyStyle.SCIENCE, "key_sin") { onToken("sin(") },
+                        CalcKey("cos", KeyStyle.SCIENCE, "key_cos") { onToken("cos(") },
+                        CalcKey("tan", KeyStyle.SCIENCE, "key_tan") { onToken("tan(") },
+                        CalcKey("log", KeyStyle.SCIENCE, "key_log") { onToken("log(") },
+                        CalcKey("ln", KeyStyle.SCIENCE, "key_ln") { onToken("ln(") }
+                    ),
+                    listOf(
+                        CalcKey("abs", KeyStyle.SCIENCE, "key_abs") { onToken("abs(") },
+                        CalcKey("x!", KeyStyle.SCIENCE, "key_fact") { onToken("!") },
+                        CalcKey("e", KeyStyle.SCIENCE, "key_e") { onToken("e") },
+                        CalcKey("Ans", KeyStyle.SCIENCE, "key_ans") { onToken("Ans") },
+                        CalcKey("√", KeyStyle.SCIENCE, "key_sci_sqrt") { onToken("√(") }
+                    )
+                )
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    scienceRows.forEach { row ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            row.forEach { key ->
+                                KeyButton(
+                                    key = key,
+                                    height = 44.dp,
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Standard 5x5 keypad
+            val basicRows = listOf(
+                listOf(
+                    CalcKey("AC", KeyStyle.UTILITY, "key_ac", onClear),
+                    CalcKey("⌫", KeyStyle.UTILITY, "key_del", onDelete),
+                    CalcKey("(", KeyStyle.UTILITY, "key_lparen") { onToken("(") },
+                    CalcKey(")", KeyStyle.UTILITY, "key_rparen") { onToken(")") },
+                    CalcKey("÷", KeyStyle.OPERATOR, "key_div") { onToken("÷") }
+                ),
+                listOf(
+                    CalcKey("7", KeyStyle.NUMBER, "key_7") { onToken("7") },
+                    CalcKey("8", KeyStyle.NUMBER, "key_8") { onToken("8") },
+                    CalcKey("9", KeyStyle.NUMBER, "key_9") { onToken("9") },
+                    CalcKey("×", KeyStyle.OPERATOR, "key_mul") { onToken("×") },
+                    CalcKey("%", KeyStyle.OPERATOR, "key_mod") { onToken("%") }
+                ),
+                listOf(
+                    CalcKey("4", KeyStyle.NUMBER, "key_4") { onToken("4") },
+                    CalcKey("5", KeyStyle.NUMBER, "key_5") { onToken("5") },
+                    CalcKey("6", KeyStyle.NUMBER, "key_6") { onToken("6") },
+                    CalcKey("−", KeyStyle.OPERATOR, "key_sub") { onToken("−") },
+                    CalcKey("xʸ", KeyStyle.OPERATOR, "key_pow") { onToken("^") }
+                ),
+                listOf(
+                    CalcKey("1", KeyStyle.NUMBER, "key_1") { onToken("1") },
+                    CalcKey("2", KeyStyle.NUMBER, "key_2") { onToken("2") },
+                    CalcKey("3", KeyStyle.NUMBER, "key_3") { onToken("3") },
+                    CalcKey("+", KeyStyle.OPERATOR, "key_add") { onToken("+") },
+                    CalcKey("√", KeyStyle.OPERATOR, "key_sqrt") { onToken("√(") }
+                ),
+                listOf(
+                    CalcKey("±", KeyStyle.UTILITY, "key_sign", onToggleSign),
+                    CalcKey("0", KeyStyle.NUMBER, "key_0") { onToken("0") },
+                    CalcKey(".", KeyStyle.NUMBER, "key_dot") { onToken(".") },
+                    CalcKey("π", KeyStyle.OPERATOR, "key_pi") { onToken("π") },
+                    CalcKey("=", KeyStyle.EQUALS, "key_equals", onEquals)
+                )
+            )
+
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                basicRows.forEach { row ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        row.forEach { key ->
+                            KeyButton(
+                                key = key,
+                                height = 54.dp,
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                    }
+                }
+            }
+
+            Text(
+                text = "Trig functions use ${if (angleUnit == "RAD") "radians" else "degrees"}. Tap = to evaluate and sync to cloud history.",
+                style = MaterialTheme.typography.bodyMedium,
+                fontSize = 12.sp,
+                color = novaColors.mutedText
+            )
+        }
+    }
+}
+
+@Composable
+private fun ModeChip(
+    label: String,
+    selected: Boolean,
+    tag: String,
+    onClick: () -> Unit
+) {
+    val novaColors = LocalNovaColors.current
+    Box(
+        modifier = Modifier
+            .clip(RoundedCornerShape(8.dp))
+            .background(if (selected) MaterialTheme.colorScheme.surfaceVariant else Color.Transparent)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 6.dp)
+            .testTag(tag),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelLarge,
+            fontSize = 12.sp,
+            color = if (selected) MaterialTheme.colorScheme.onSurface else novaColors.mutedText
+        )
+    }
+}
+
+@Composable
+private fun KeyButton(
+    key: CalcKey,
+    height: androidx.compose.ui.unit.Dp,
+    modifier: Modifier = Modifier
+) {
+    val novaColors = LocalNovaColors.current
+    val shape = RoundedCornerShape(12.dp)
+
+    val containerModifier = when (key.style) {
+        KeyStyle.EQUALS -> Modifier.background(
+            Brush.linearGradient(
+                listOf(MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.tertiary)
+            )
+        )
+        KeyStyle.OPERATOR -> Modifier.background(novaColors.operatorBg)
+        KeyStyle.SCIENCE -> Modifier.background(novaColors.mintTintBg)
+        KeyStyle.UTILITY -> Modifier.background(MaterialTheme.colorScheme.surfaceVariant)
+        KeyStyle.NUMBER -> Modifier.background(MaterialTheme.colorScheme.surfaceVariant)
+    }
+
+    val textColor = when (key.style) {
+        KeyStyle.EQUALS -> Color.White
+        KeyStyle.OPERATOR -> MaterialTheme.colorScheme.primary
+        KeyStyle.SCIENCE -> novaColors.mintAccent
+        KeyStyle.UTILITY -> novaColors.mutedText
+        KeyStyle.NUMBER -> MaterialTheme.colorScheme.onSurface
+    }
+
+    Box(
+        modifier = modifier
+            .height(height)
+            .minimumInteractiveComponentSize()
+            .clip(shape)
+            .then(containerModifier)
+            .clickable(onClick = key.onClick)
+            .testTag(key.tag),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = key.label,
+            fontFamily = if (key.style == KeyStyle.SCIENCE) DmMonoFontFamily else MaterialTheme.typography.titleMedium.fontFamily,
+            fontWeight = FontWeight.Bold,
+            fontSize = when (key.style) {
+                KeyStyle.EQUALS -> 22.sp
+                KeyStyle.SCIENCE -> 13.sp
+                else -> 16.sp
+            },
+            color = textColor,
+            maxLines = 1
+        )
+    }
+}
+
+@Composable
+private fun PopularToolsPanel(
+    tools: List<ToolDescriptor>,
+    onOpenTool: (ToolDescriptor) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val novaColors = LocalNovaColors.current
+    Surface(
+        shape = RoundedCornerShape(18.dp),
+        color = MaterialTheme.colorScheme.surface,
+        modifier = modifier.border(
+            1.dp,
+            MaterialTheme.colorScheme.outline,
+            RoundedCornerShape(18.dp)
+        )
+    ) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Surface(
+                color = novaColors.accentTintBg,
+                shape = RoundedCornerShape(7.dp)
+            ) {
+                Text(
+                    text = "QUICK ACCESS",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp)
+                )
+            }
+            Text(
+                text = "Popular tools",
+                style = MaterialTheme.typography.titleLarge,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                tools.forEach { tool ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(novaColors.panelInner)
+                            .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(12.dp))
+                            .clickable { onOpenTool(tool) }
+                            .minimumInteractiveComponentSize()
+                            .padding(horizontal = 12.dp, vertical = 10.dp)
+                            .testTag("popular_tool_${tool.id}"),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(34.dp)
+                                .clip(RoundedCornerShape(9.dp))
+                                .background(novaColors.accentTintBg),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = tool.badge,
+                                color = MaterialTheme.colorScheme.primary,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 15.sp
+                            )
+                        }
+                        Text(
+                            text = tool.name,
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+            }
+
+            Surface(
+                shape = RoundedCornerShape(12.dp),
+                color = novaColors.mintTintBg,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .border(
+                        1.dp,
+                        novaColors.mintAccent.copy(alpha = 0.25f),
+                        RoundedCornerShape(12.dp)
+                    )
+            ) {
+                Column(
+                    modifier = Modifier.padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Text(
+                        text = "Cloud Sync Active",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = novaColors.mintAccent
+                    )
+                    Text(
+                        text = "Every calculation across all 21 tools is automatically backed up to your Google account.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontSize = 12.sp,
+                        color = novaColors.mutedText
+                    )
+                }
+            }
+        }
+    }
+}

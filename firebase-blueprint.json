@@ -1,0 +1,122 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated user preferences and profile settings for Nova Calc.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the user."
+        },
+        "displayName": {
+          "type": "string",
+          "description": "User display name (up to 80 characters)."
+        },
+        "appearanceMode": {
+          "type": "string",
+          "enum": ["SYSTEM", "DARK", "LIGHT"],
+          "description": "Preferred UI theme appearance mode."
+        },
+        "defaultCurrency": {
+          "type": "string",
+          "description": "Three-letter uppercase ISO currency code (e.g., USD)."
+        },
+        "angleUnit": {
+          "type": "string",
+          "enum": ["DEG", "RAD"],
+          "description": "Preferred trigonometric angle unit."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the profile was created. Clients must submit FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the profile was last updated. Clients must submit FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "userId",
+        "displayName",
+        "appearanceMode",
+        "defaultCurrency",
+        "angleUnit",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CalculationRecord": {
+      "title": "CalculationRecord",
+      "description": "A single scientific calculation, conversion, financial estimate, or utility computation synced to the cloud.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the record owner."
+        },
+        "category": {
+          "type": "string",
+          "enum": ["CALCULATOR", "CONVERTER", "FINANCE", "UTILITY"],
+          "description": "Module category that produced the calculation."
+        },
+        "toolId": {
+          "type": "string",
+          "description": "Identifier of the calculator or tool (e.g., scientific, length, loan, bmi)."
+        },
+        "toolName": {
+          "type": "string",
+          "description": "Human-readable name of the tool."
+        },
+        "expression": {
+          "type": "string",
+          "description": "Summary of the input expression or parameters."
+        },
+        "result": {
+          "type": "string",
+          "description": "Formatted primary output value."
+        },
+        "note": {
+          "type": "string",
+          "description": "Optional context note for the calculation."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the calculation was recorded. Clients must submit FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the calculation was last updated. Clients must submit FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "userId",
+        "category",
+        "toolId",
+        "toolName",
+        "expression",
+        "result",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": {
+        "$ref": "#/entities/UserProfile"
+      },
+      "description": "Per-user preferences and profile settings isolated by userId."
+    },
+    "/users/{userId}/calculations/{calcId}": {
+      "schema": {
+        "$ref": "#/entities/CalculationRecord"
+      },
+      "description": "Cloud-synced calculation history subcollection belonging to a specific user."
+    }
+  }
+}

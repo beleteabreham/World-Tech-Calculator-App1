@@ -1,0 +1,23 @@
+<resources>
+    <string name="app_name">Nova Calc</string>
+    <string name="auth_brand_subtitle">Cloud Scientific Toolkit</string>
+    <string name="auth_hero_desc">Geometric glass planes and precision mathematical lines</string>
+    <string name="auth_eyebrow">YOUR EVERYDAY TOOLKIT</string>
+    <string name="auth_headline">Precision math, synced everywhere.</string>
+    <string name="auth_body">Sign in with Google to access the scientific calculator, 21 specialized tools, and real-time cloud calculation history.</string>
+    <string name="auth_feature_calc">Basic &amp; Scientific calculator with DEG/RAD trig</string>
+    <string name="auth_feature_converters">13 unit converters including SI/IEC Data &amp; Fuel</string>
+    <string name="auth_feature_finance">Loan amortization, Tax, Tip &amp; Discount planners</string>
+    <string name="auth_feature_cloud">Cloud-synced history &amp; CSV export across devices</string>
+    <string name="sign_in_with_google">Sign in with Google</string>
+    <string name="nav_calculator">Calculator</string>
+    <string name="nav_converters">Converters</string>
+    <string name="nav_finance">Finance</string>
+    <string name="nav_tools">More tools</string>
+    <string name="nav_history">History</string>
+    <string name="search_tools_hint">Find a tool…</string>
+    <string name="export_csv">Export CSV</string>
+    <string name="clear_history">Clear history</string>
+    <string name="sign_out">Sign out</string>
+    <string name="settings_title">Account &amp; Preferences</string>
+</resources>
