@@ -44,20 +44,42 @@ object MathEvaluator {
         return result
     }
 
-    fun formatResult(value: Double): String {
+    fun formatResult(
+        value: Double,
+        maxDecimals: Int = 12,
+        useGrouping: Boolean = false
+    ): String {
         if (!value.isFinite()) {
             throw IllegalArgumentException("Result is not finite.")
         }
         val clean = if (value == 0.0) 0.0 else value
-        // Match 12 significant digits precision like the reference JS evaluator
-        val bd = BigDecimal.valueOf(clean)
-            .round(java.math.MathContext(12, java.math.RoundingMode.HALF_UP))
-        val plain = if (clean != 0.0 && (abs(clean) >= 1e12 || abs(clean) < 1e-7)) {
-            bd.toString()
+        val clampedDecimals = maxDecimals.coerceIn(1, 12)
+        val bd = if (clampedDecimals == 12) {
+            BigDecimal.valueOf(clean)
+                .round(java.math.MathContext(12, java.math.RoundingMode.HALF_UP))
+        } else {
+            BigDecimal.valueOf(clean)
+                .setScale(clampedDecimals, java.math.RoundingMode.HALF_UP)
+        }
+        val rawPlain = if (clean != 0.0 && (abs(clean) >= 1e12 || abs(clean) < 1e-7)) {
+            BigDecimal.valueOf(clean)
+                .round(java.math.MathContext(clampedDecimals.coerceAtLeast(4), java.math.RoundingMode.HALF_UP))
+                .toString()
         } else {
             bd.stripTrailingZeros().toPlainString()
         }
-        return if (plain == "-0") "0" else plain
+        val normalized = if (rawPlain == "-0") "0" else rawPlain
+        if (!useGrouping || 'E' in normalized || 'e' in normalized) {
+            return normalized
+        }
+        val dotIdx = normalized.indexOf('.')
+        val intPart = if (dotIdx >= 0) normalized.substring(0, dotIdx) else normalized
+        val fracPart = if (dotIdx >= 0) normalized.substring(dotIdx) else ""
+        val sign = if (intPart.startsWith("-")) "-" else ""
+        val digits = intPart.removePrefix("-")
+        if (digits.length <= 3) return normalized
+        val grouped = digits.reversed().chunked(3).joinToString(",").reversed()
+        return "$sign$grouped$fracPart"
     }
 
     private fun tokenize(input: String): List<Token> {

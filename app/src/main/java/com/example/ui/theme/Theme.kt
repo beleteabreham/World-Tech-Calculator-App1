@@ -27,10 +27,10 @@ val LocalNovaColors = staticCompositionLocalOf {
         panelInner = NovaDarkPanelInner,
         sidebarSurface = NovaDarkSurfaceLow,
         mutedText = NovaDarkMuted,
-        operatorBg = Color(0x168BA6FF),
+        operatorBg = Color(0x22F3C64F),
         mintAccent = NovaDarkSecondary,
-        mintTintBg = Color(0x147CE6C0),
-        accentTintBg = Color(0x188BA6FF)
+        mintTintBg = Color(0x1EE8A435),
+        accentTintBg = Color(0x1FF3C64F)
     )
 }
 
@@ -114,20 +114,20 @@ fun NovaCalcTheme(
             panelInner = NovaDarkPanelInner,
             sidebarSurface = NovaDarkSurfaceLow,
             mutedText = NovaDarkMuted,
-            operatorBg = Color(0x1A8BA6FF),
+            operatorBg = Color(0x24F3C64F),
             mintAccent = NovaDarkSecondary,
-            mintTintBg = Color(0x147CE6C0),
-            accentTintBg = Color(0x1A8BA6FF)
+            mintTintBg = Color(0x1EE8A435),
+            accentTintBg = Color(0x1FF3C64F)
         )
     } else {
         NovaExtendedColors(
             panelInner = NovaLightPanelInner,
             sidebarSurface = NovaLightSurfaceLow,
             mutedText = NovaLightMuted,
-            operatorBg = Color(0x144361EE),
+            operatorBg = Color(0x1CB37A00),
             mintAccent = NovaLightSecondary,
-            mintTintBg = Color(0x140F9D75),
-            accentTintBg = Color(0x144361EE)
+            mintTintBg = Color(0x188C5D00),
+            accentTintBg = Color(0x18B37A00)
         )
     }
 

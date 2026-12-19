@@ -1,5 +1,7 @@
 package com.example.domain.utilities
 
+import androidx.annotation.StringRes
+import com.example.R
 import java.math.BigInteger
 import java.util.Calendar
 import java.util.TimeZone
@@ -8,7 +10,9 @@ import kotlin.math.abs
 data class BmiResult(
     val value: Double,
     val category: String,
-    val note: String
+    val note: String,
+    @StringRes val categoryRes: Int = R.string.bmi_healthy,
+    @StringRes val noteRes: Int = R.string.bmi_note
 )
 
 object UtilityEngine {
@@ -70,16 +74,18 @@ object UtilityEngine {
         }
         val heightMeters = heightCm / 100.0
         val bmi = weightKg / (heightMeters * heightMeters)
-        val category = when {
-            bmi < 18.5 -> "Underweight"
-            bmi < 25.0 -> "Healthy range"
-            bmi < 30.0 -> "Overweight"
-            else -> "Obesity range"
+        val (category, categoryRes) = when {
+            bmi < 18.5 -> "Underweight" to R.string.bmi_underweight
+            bmi < 25.0 -> "Healthy range" to R.string.bmi_healthy
+            bmi < 30.0 -> "Overweight" to R.string.bmi_overweight
+            else -> "Obesity range" to R.string.bmi_obese
         }
         return BmiResult(
             value = bmi,
             category = category,
-            note = "BMI is a screening measure, not a diagnosis."
+            note = "BMI is a screening measure, not a diagnosis.",
+            categoryRes = categoryRes,
+            noteRes = R.string.bmi_note
         )
     }
 

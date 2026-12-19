@@ -1,6 +1,6 @@
 {
-  "name": "Nova Calc",
-  "description": "Scientific calculator, 13 unit converters, financial planners, everyday utilities, and cloud-synced calculation history.",
+  "name": "World Tech Calculator",
+  "description": "Golden scientific calculator, 13 unit converters, financial planners, everyday utilities, Gemini AI math assistant, multilingual support, and cloud history.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -22,6 +21,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -30,17 +30,20 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.R
 import com.example.data.model.ToolCatalog
 import com.example.data.model.ToolDescriptor
 import com.example.ui.state.CalculatorUiState
@@ -66,6 +69,8 @@ private data class CalcKey(
 fun CalculatorScreen(
     state: CalculatorUiState,
     angleUnit: String,
+    isOfflineMode: Boolean,
+    isOnline: Boolean,
     onToggleAngleUnit: () -> Unit,
     onToggleScientific: (Boolean) -> Unit,
     onToken: (String) -> Unit,
@@ -74,10 +79,13 @@ fun CalculatorScreen(
     onToggleSign: () -> Unit,
     onEquals: () -> Unit,
     onCopyResult: (String) -> Unit,
+    onAskAi: () -> Unit,
     onOpenTool: (ToolDescriptor) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val popularTools = ToolCatalog.popularToolIds.mapNotNull { ToolCatalog.byId(it) }
+    val popularTools = remember {
+        ToolCatalog.popularToolIds.mapNotNull { ToolCatalog.byId(it) }
+    }
 
     BoxWithConstraints(
         modifier = modifier
@@ -86,6 +94,7 @@ fun CalculatorScreen(
             .padding(horizontal = 16.dp, vertical = 12.dp)
     ) {
         val isWide = maxWidth >= 840.dp
+        val isCompactHeight = maxHeight < 520.dp
 
         if (isWide) {
             Row(
@@ -96,6 +105,7 @@ fun CalculatorScreen(
                 CalculatorCard(
                     state = state,
                     angleUnit = angleUnit,
+                    isCompactHeight = isCompactHeight,
                     onToggleAngleUnit = onToggleAngleUnit,
                     onToggleScientific = onToggleScientific,
                     onToken = onToken,
@@ -104,10 +114,13 @@ fun CalculatorScreen(
                     onToggleSign = onToggleSign,
                     onEquals = onEquals,
                     onCopyResult = onCopyResult,
+                    onAskAi = onAskAi,
                     modifier = Modifier.weight(1.5f)
                 )
                 PopularToolsPanel(
                     tools = popularTools,
+                    isOfflineMode = isOfflineMode,
+                    isOnline = isOnline,
                     onOpenTool = onOpenTool,
                     modifier = Modifier.weight(0.75f)
                 )
@@ -120,6 +133,7 @@ fun CalculatorScreen(
                 CalculatorCard(
                     state = state,
                     angleUnit = angleUnit,
+                    isCompactHeight = isCompactHeight,
                     onToggleAngleUnit = onToggleAngleUnit,
                     onToggleScientific = onToggleScientific,
                     onToken = onToken,
@@ -128,10 +142,13 @@ fun CalculatorScreen(
                     onToggleSign = onToggleSign,
                     onEquals = onEquals,
                     onCopyResult = onCopyResult,
+                    onAskAi = onAskAi,
                     modifier = Modifier.fillMaxWidth()
                 )
                 PopularToolsPanel(
                     tools = popularTools,
+                    isOfflineMode = isOfflineMode,
+                    isOnline = isOnline,
                     onOpenTool = onOpenTool,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -144,6 +161,7 @@ fun CalculatorScreen(
 private fun CalculatorCard(
     state: CalculatorUiState,
     angleUnit: String,
+    isCompactHeight: Boolean,
     onToggleAngleUnit: () -> Unit,
     onToggleScientific: (Boolean) -> Unit,
     onToken: (String) -> Unit,
@@ -152,6 +170,7 @@ private fun CalculatorCard(
     onToggleSign: () -> Unit,
     onEquals: () -> Unit,
     onCopyResult: (String) -> Unit,
+    onAskAi: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val novaColors = LocalNovaColors.current
@@ -189,7 +208,9 @@ private fun CalculatorCard(
                         )
                     ) {
                         Text(
-                            text = if (state.isScientific) "SCIENTIFIC" else "STANDARD",
+                            text = stringResource(
+                                if (state.isScientific) R.string.calc_label_scientific else R.string.calc_label_standard
+                            ),
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.primary,
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp)
@@ -228,13 +249,13 @@ private fun CalculatorCard(
                     horizontalArrangement = Arrangement.spacedBy(2.dp)
                 ) {
                     ModeChip(
-                        label = "Basic",
+                        label = stringResource(R.string.calc_mode_basic),
                         selected = !state.isScientific,
                         tag = "tab_basic",
                         onClick = { onToggleScientific(false) }
                     )
                     ModeChip(
-                        label = "Scientific",
+                        label = stringResource(R.string.calc_mode_scientific),
                         selected = state.isScientific,
                         tag = "tab_scientific",
                         onClick = { onToggleScientific(true) }
@@ -257,18 +278,50 @@ private fun CalculatorCard(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    IconButton(
-                        onClick = { onCopyResult(state.previewResult) },
-                        modifier = Modifier
-                            .size(36.dp)
-                            .testTag("copy_calc_result")
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Icon(
-                            imageVector = Icons.Rounded.ContentCopy,
-                            contentDescription = "Copy result",
-                            tint = novaColors.mutedText,
-                            modifier = Modifier.size(18.dp)
-                        )
+                        IconButton(
+                            onClick = { onCopyResult(state.previewResult) },
+                            modifier = Modifier.testTag("copy_calc_result")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.ContentCopy,
+                                contentDescription = stringResource(R.string.tool_copy_result),
+                                tint = novaColors.mutedText,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+
+                        if (state.expression.isNotBlank()) {
+                            Surface(
+                                color = novaColors.accentTintBg,
+                                shape = RoundedCornerShape(8.dp),
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .clickable(onClick = onAskAi)
+                                    .testTag("calc_ask_ai_chip")
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.AutoAwesome,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(13.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(4.dp))
+                                    Text(
+                                        text = stringResource(R.string.calc_ask_ai),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.primary
+                                    )
+                                }
+                            }
+                        }
                     }
 
                     Text(
@@ -303,22 +356,24 @@ private fun CalculatorCard(
 
             // Scientific keypad row
             AnimatedVisibility(visible = state.isScientific) {
-                val scienceRows = listOf(
+                val scienceRows = remember(onToken) {
                     listOf(
-                        CalcKey("sin", KeyStyle.SCIENCE, "key_sin") { onToken("sin(") },
-                        CalcKey("cos", KeyStyle.SCIENCE, "key_cos") { onToken("cos(") },
-                        CalcKey("tan", KeyStyle.SCIENCE, "key_tan") { onToken("tan(") },
-                        CalcKey("log", KeyStyle.SCIENCE, "key_log") { onToken("log(") },
-                        CalcKey("ln", KeyStyle.SCIENCE, "key_ln") { onToken("ln(") }
-                    ),
-                    listOf(
-                        CalcKey("abs", KeyStyle.SCIENCE, "key_abs") { onToken("abs(") },
-                        CalcKey("x!", KeyStyle.SCIENCE, "key_fact") { onToken("!") },
-                        CalcKey("e", KeyStyle.SCIENCE, "key_e") { onToken("e") },
-                        CalcKey("Ans", KeyStyle.SCIENCE, "key_ans") { onToken("Ans") },
-                        CalcKey("√", KeyStyle.SCIENCE, "key_sci_sqrt") { onToken("√(") }
+                        listOf(
+                            CalcKey("sin", KeyStyle.SCIENCE, "key_sin") { onToken("sin(") },
+                            CalcKey("cos", KeyStyle.SCIENCE, "key_cos") { onToken("cos(") },
+                            CalcKey("tan", KeyStyle.SCIENCE, "key_tan") { onToken("tan(") },
+                            CalcKey("log", KeyStyle.SCIENCE, "key_log") { onToken("log(") },
+                            CalcKey("ln", KeyStyle.SCIENCE, "key_ln") { onToken("ln(") }
+                        ),
+                        listOf(
+                            CalcKey("abs", KeyStyle.SCIENCE, "key_abs") { onToken("abs(") },
+                            CalcKey("x!", KeyStyle.SCIENCE, "key_fact") { onToken("!") },
+                            CalcKey("e", KeyStyle.SCIENCE, "key_e") { onToken("e") },
+                            CalcKey("Ans", KeyStyle.SCIENCE, "key_ans") { onToken("Ans") },
+                            CalcKey("√", KeyStyle.SCIENCE, "key_sci_sqrt") { onToken("√(") }
+                        )
                     )
-                )
+                }
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     scienceRows.forEach { row ->
                         Row(
@@ -338,44 +393,47 @@ private fun CalculatorCard(
             }
 
             // Standard 5x5 keypad
-            val basicRows = listOf(
+            val basicRows = remember(onClear, onDelete, onToken, onToggleSign, onEquals) {
                 listOf(
-                    CalcKey("AC", KeyStyle.UTILITY, "key_ac", onClear),
-                    CalcKey("⌫", KeyStyle.UTILITY, "key_del", onDelete),
-                    CalcKey("(", KeyStyle.UTILITY, "key_lparen") { onToken("(") },
-                    CalcKey(")", KeyStyle.UTILITY, "key_rparen") { onToken(")") },
-                    CalcKey("÷", KeyStyle.OPERATOR, "key_div") { onToken("÷") }
-                ),
-                listOf(
-                    CalcKey("7", KeyStyle.NUMBER, "key_7") { onToken("7") },
-                    CalcKey("8", KeyStyle.NUMBER, "key_8") { onToken("8") },
-                    CalcKey("9", KeyStyle.NUMBER, "key_9") { onToken("9") },
-                    CalcKey("×", KeyStyle.OPERATOR, "key_mul") { onToken("×") },
-                    CalcKey("%", KeyStyle.OPERATOR, "key_mod") { onToken("%") }
-                ),
-                listOf(
-                    CalcKey("4", KeyStyle.NUMBER, "key_4") { onToken("4") },
-                    CalcKey("5", KeyStyle.NUMBER, "key_5") { onToken("5") },
-                    CalcKey("6", KeyStyle.NUMBER, "key_6") { onToken("6") },
-                    CalcKey("−", KeyStyle.OPERATOR, "key_sub") { onToken("−") },
-                    CalcKey("xʸ", KeyStyle.OPERATOR, "key_pow") { onToken("^") }
-                ),
-                listOf(
-                    CalcKey("1", KeyStyle.NUMBER, "key_1") { onToken("1") },
-                    CalcKey("2", KeyStyle.NUMBER, "key_2") { onToken("2") },
-                    CalcKey("3", KeyStyle.NUMBER, "key_3") { onToken("3") },
-                    CalcKey("+", KeyStyle.OPERATOR, "key_add") { onToken("+") },
-                    CalcKey("√", KeyStyle.OPERATOR, "key_sqrt") { onToken("√(") }
-                ),
-                listOf(
-                    CalcKey("±", KeyStyle.UTILITY, "key_sign", onToggleSign),
-                    CalcKey("0", KeyStyle.NUMBER, "key_0") { onToken("0") },
-                    CalcKey(".", KeyStyle.NUMBER, "key_dot") { onToken(".") },
-                    CalcKey("π", KeyStyle.OPERATOR, "key_pi") { onToken("π") },
-                    CalcKey("=", KeyStyle.EQUALS, "key_equals", onEquals)
+                    listOf(
+                        CalcKey("AC", KeyStyle.UTILITY, "key_ac", onClear),
+                        CalcKey("⌫", KeyStyle.UTILITY, "key_del", onDelete),
+                        CalcKey("(", KeyStyle.UTILITY, "key_lparen") { onToken("(") },
+                        CalcKey(")", KeyStyle.UTILITY, "key_rparen") { onToken(")") },
+                        CalcKey("÷", KeyStyle.OPERATOR, "key_div") { onToken("÷") }
+                    ),
+                    listOf(
+                        CalcKey("7", KeyStyle.NUMBER, "key_7") { onToken("7") },
+                        CalcKey("8", KeyStyle.NUMBER, "key_8") { onToken("8") },
+                        CalcKey("9", KeyStyle.NUMBER, "key_9") { onToken("9") },
+                        CalcKey("×", KeyStyle.OPERATOR, "key_mul") { onToken("×") },
+                        CalcKey("%", KeyStyle.OPERATOR, "key_mod") { onToken("%") }
+                    ),
+                    listOf(
+                        CalcKey("4", KeyStyle.NUMBER, "key_4") { onToken("4") },
+                        CalcKey("5", KeyStyle.NUMBER, "key_5") { onToken("5") },
+                        CalcKey("6", KeyStyle.NUMBER, "key_6") { onToken("6") },
+                        CalcKey("−", KeyStyle.OPERATOR, "key_sub") { onToken("−") },
+                        CalcKey("xʸ", KeyStyle.OPERATOR, "key_pow") { onToken("^") }
+                    ),
+                    listOf(
+                        CalcKey("1", KeyStyle.NUMBER, "key_1") { onToken("1") },
+                        CalcKey("2", KeyStyle.NUMBER, "key_2") { onToken("2") },
+                        CalcKey("3", KeyStyle.NUMBER, "key_3") { onToken("3") },
+                        CalcKey("+", KeyStyle.OPERATOR, "key_add") { onToken("+") },
+                        CalcKey("√", KeyStyle.OPERATOR, "key_sqrt") { onToken("√(") }
+                    ),
+                    listOf(
+                        CalcKey("±", KeyStyle.UTILITY, "key_sign", onToggleSign),
+                        CalcKey("0", KeyStyle.NUMBER, "key_0") { onToken("0") },
+                        CalcKey(".", KeyStyle.NUMBER, "key_dot") { onToken(".") },
+                        CalcKey("π", KeyStyle.OPERATOR, "key_pi") { onToken("π") },
+                        CalcKey("=", KeyStyle.EQUALS, "key_equals", onEquals)
+                    )
                 )
-            )
+            }
 
+            val basicKeyHeight = if (isCompactHeight) 44.dp else 54.dp
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 basicRows.forEach { row ->
                     Row(
@@ -385,7 +443,7 @@ private fun CalculatorCard(
                         row.forEach { key ->
                             KeyButton(
                                 key = key,
-                                height = 54.dp,
+                                height = basicKeyHeight,
                                 modifier = Modifier.weight(1f)
                             )
                         }
@@ -394,7 +452,9 @@ private fun CalculatorCard(
             }
 
             Text(
-                text = "Trig functions use ${if (angleUnit == "RAD") "radians" else "degrees"}. Tap = to evaluate and sync to cloud history.",
+                text = stringResource(
+                    if (angleUnit == "RAD") R.string.calc_hint_rad else R.string.calc_hint_deg
+                ),
                 style = MaterialTheme.typography.bodyMedium,
                 fontSize = 12.sp,
                 color = novaColors.mutedText
@@ -451,7 +511,7 @@ private fun KeyButton(
     }
 
     val textColor = when (key.style) {
-        KeyStyle.EQUALS -> Color.White
+        KeyStyle.EQUALS -> MaterialTheme.colorScheme.onPrimary
         KeyStyle.OPERATOR -> MaterialTheme.colorScheme.primary
         KeyStyle.SCIENCE -> novaColors.mintAccent
         KeyStyle.UTILITY -> novaColors.mutedText
@@ -486,6 +546,8 @@ private fun KeyButton(
 @Composable
 private fun PopularToolsPanel(
     tools: List<ToolDescriptor>,
+    isOfflineMode: Boolean,
+    isOnline: Boolean,
     onOpenTool: (ToolDescriptor) -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -508,14 +570,14 @@ private fun PopularToolsPanel(
                 shape = RoundedCornerShape(7.dp)
             ) {
                 Text(
-                    text = "QUICK ACCESS",
+                    text = stringResource(R.string.quick_access),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp)
                 )
             }
             Text(
-                text = "Popular tools",
+                text = stringResource(R.string.popular_tools),
                 style = MaterialTheme.typography.titleLarge,
                 color = MaterialTheme.colorScheme.onSurface
             )
@@ -550,7 +612,7 @@ private fun PopularToolsPanel(
                             )
                         }
                         Text(
-                            text = tool.name,
+                            text = stringResource(tool.nameRes),
                             style = MaterialTheme.typography.labelLarge,
                             color = MaterialTheme.colorScheme.onSurface,
                             maxLines = 1,
@@ -560,14 +622,16 @@ private fun PopularToolsPanel(
                 }
             }
 
+            val showOfflineStatus = isOfflineMode || !isOnline
             Surface(
                 shape = RoundedCornerShape(12.dp),
-                color = novaColors.mintTintBg,
+                color = if (showOfflineStatus) novaColors.accentTintBg else novaColors.mintTintBg,
                 modifier = Modifier
                     .fillMaxWidth()
                     .border(
                         1.dp,
-                        novaColors.mintAccent.copy(alpha = 0.25f),
+                        if (showOfflineStatus) MaterialTheme.colorScheme.primary.copy(alpha = 0.25f)
+                        else novaColors.mintAccent.copy(alpha = 0.25f),
                         RoundedCornerShape(12.dp)
                     )
             ) {
@@ -576,12 +640,16 @@ private fun PopularToolsPanel(
                     verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     Text(
-                        text = "Cloud Sync Active",
+                        text = stringResource(
+                            if (showOfflineStatus) R.string.offline_mode_badge else R.string.cloud_sync_active
+                        ),
                         style = MaterialTheme.typography.labelLarge,
-                        color = novaColors.mintAccent
+                        color = if (showOfflineStatus) MaterialTheme.colorScheme.primary else novaColors.mintAccent
                     )
                     Text(
-                        text = "Every calculation across all 21 tools is automatically backed up to your Google account.",
+                        text = stringResource(
+                            if (showOfflineStatus) R.string.offline_sync_desc else R.string.cloud_sync_desc
+                        ),
                         style = MaterialTheme.typography.bodyMedium,
                         fontSize = 12.sp,
                         color = novaColors.mutedText

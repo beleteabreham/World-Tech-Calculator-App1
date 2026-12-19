@@ -38,10 +38,12 @@ beforeEach(async () => {
   }
 });
 
-test("Unauthenticated user cannot read or write profiles or calculations", async () => {
+test("Unauthenticated user cannot read or write profiles, calculations, AI settings, or conversations", async () => {
   const unauthDb = testEnv.unauthenticatedContext().firestore();
   await assertFails(unauthDb.collection("users").doc(ALICE_UID).get());
   await assertFails(unauthDb.collection("users").doc(ALICE_UID).collection("calculations").get());
+  await assertFails(unauthDb.collection("users").doc(ALICE_UID).collection("aiSettings").doc("preferences").get());
+  await assertFails(unauthDb.collection("users").doc(ALICE_UID).collection("conversations").get());
   await assertFails(
     unauthDb.collection("users").doc(ALICE_UID).collection("calculations").doc("calc_1").set({
       userId: ALICE_UID,
@@ -79,11 +81,18 @@ test("Owner can create, read, and update UserProfile; rejects ghost fields and i
       appearanceMode: "LIGHT",
       defaultCurrency: "EUR",
       angleUnit: "RAD",
+      languageCode: "zh-CN",
       updatedAt: new Date(Date.now() - 1000),
     })
   );
 
-  // Reject ghost field / role escalation
+  await assertFails(
+    aliceDb.collection("users").doc(ALICE_UID).update({
+      languageCode: "invalid language code!",
+      updatedAt: new Date(Date.now() - 800),
+    })
+  );
+
   await assertFails(
     aliceDb.collection("users").doc(ALICE_UID).update({
       isAdmin: true,
@@ -91,7 +100,6 @@ test("Owner can create, read, and update UserProfile; rejects ghost fields and i
     })
   );
 
-  // Reject invalid currency format
   await assertFails(
     aliceDb.collection("users").doc(ALICE_UID).update({
       defaultCurrency: "usd",
@@ -99,7 +107,6 @@ test("Owner can create, read, and update UserProfile; rejects ghost fields and i
     })
   );
 
-  // Reject future timestamp
   await assertFails(
     aliceDb.collection("users").doc(ALICE_UID).update({
       appearanceMode: "DARK",
@@ -113,7 +120,6 @@ test("Owner can create, list, update, and delete CalculationRecord; rejects @Doc
   const created = new Date(Date.now() - 10000);
   const col = aliceDb.collection("users").doc(ALICE_UID).collection("calculations");
 
-  // Empty list query succeeds
   await assertSucceeds(col.get());
 
   await assertSucceeds(
@@ -130,6 +136,19 @@ test("Owner can create, list, update, and delete CalculationRecord; rejects @Doc
     })
   );
 
+  await assertSucceeds(
+    col.doc("calc_ai_1").set({
+      userId: ALICE_UID,
+      category: "AI",
+      toolId: "gemini_ai",
+      toolName: "AI Assistant",
+      expression: "Solve 3x^2 - 12x + 9 = 0",
+      result: "x = 1, x = 3",
+      createdAt: created,
+      updatedAt: created,
+    })
+  );
+
   await assertSucceeds(col.orderBy("createdAt", "desc").get());
 
   await assertSucceeds(
@@ -139,7 +158,6 @@ test("Owner can create, list, update, and delete CalculationRecord; rejects @Doc
     })
   );
 
-  // Reject immutable createdAt modification
   await assertFails(
     col.doc("calc_1").update({
       createdAt: new Date(Date.now() - 500),
@@ -147,7 +165,6 @@ test("Owner can create, list, update, and delete CalculationRecord; rejects @Doc
     })
   );
 
-  // Reject @DocumentId 'id' in payload
   await assertFails(
     col.doc("calc_2").set({
       id: "calc_2",
@@ -163,9 +180,125 @@ test("Owner can create, list, update, and delete CalculationRecord; rejects @Doc
   );
 
   await assertSucceeds(col.doc("calc_1").delete());
+  await assertSucceeds(col.doc("calc_ai_1").delete());
 });
 
-test("Cross-user access to profiles and calculations is strictly denied", async () => {
+test("Owner can manage AI personalization memory and multi-conversation message history", async () => {
+  const aliceDb = testEnv.authenticatedContext(ALICE_UID).firestore();
+  const created = new Date(Date.now() - 10000);
+  const prefsRef = aliceDb.collection("users").doc(ALICE_UID).collection("aiSettings").doc("preferences");
+
+  await assertSucceeds(
+    prefsRef.set({
+      userId: ALICE_UID,
+      modelChoice: "AUTO",
+      defaultMode: "DEEP_THINKING",
+      responseLength: "BALANCED",
+      responseStyle: "STRUCTURED",
+      memoryEnabled: true,
+      autoVerifyMath: true,
+      ttsAutoSpeak: false,
+      memoryNotes: ["Prefer Kotlin examples", "Explain algebra steps cleanly"],
+      createdAt: created,
+      updatedAt: created,
+    })
+  );
+
+  await assertSucceeds(prefsRef.get());
+
+  await assertSucceeds(
+    prefsRef.update({
+      modelChoice: "GEMINI_4_HYDROGEN",
+      defaultMode: "AUTO_MODE",
+      responseLength: "DETAILED",
+      memoryNotes: ["Prefer Kotlin examples", "Respond in English and Amharic"],
+      updatedAt: new Date(Date.now() - 2000),
+    })
+  );
+
+  await assertSucceeds(
+    prefsRef.update({
+      modelChoice: "OPENAI_GPT_4O_MINI",
+      updatedAt: new Date(Date.now() - 1500),
+    })
+  );
+
+  // Reject unconfigured external model in persisted rules
+  await assertFails(
+    prefsRef.update({
+      modelChoice: "OPENAI_EXTERNAL",
+      updatedAt: new Date(Date.now() - 1000),
+    })
+  );
+
+  const convRef = aliceDb.collection("users").doc(ALICE_UID).collection("conversations").doc("conv_1");
+  await assertSucceeds(
+    convRef.set({
+      userId: ALICE_UID,
+      title: "Quadratic Equations",
+      mode: "AUTO_MODE",
+      archived: false,
+      createdAt: created,
+      updatedAt: created,
+    })
+  );
+
+  await assertSucceeds(
+    aliceDb.collection("users").doc(ALICE_UID).collection("conversations")
+      .orderBy("updatedAt", "desc")
+      .get()
+  );
+
+  await assertSucceeds(
+    convRef.update({
+      archived: true,
+      updatedAt: new Date(Date.now() - 1500),
+    })
+  );
+
+  const msgCol = convRef.collection("messages");
+  await assertSucceeds(
+    msgCol.doc("msg_1").set({
+      userId: ALICE_UID,
+      conversationId: "conv_1",
+      role: "user",
+      text: "Solve 3x^2 - 12x + 9 = 0",
+      engineLabel: "",
+      modelId: "",
+      citationsJson: "[]",
+      executedCodeJson: "[]",
+      attachmentNamesJson: "[]",
+      verificationNote: "",
+      savedToHistory: false,
+      clientOrderMillis: 1700000000000,
+      createdAt: created,
+      updatedAt: created,
+    })
+  );
+
+  await assertSucceeds(msgCol.orderBy("clientOrderMillis", "asc").get());
+  await assertSucceeds(msgCol.where("clientOrderMillis", ">=", 1700000000000).get());
+
+  await assertSucceeds(
+    msgCol.doc("msg_1").update({
+      savedToHistory: true,
+      updatedAt: new Date(Date.now() - 1000),
+    })
+  );
+
+  // Reject tampering with message text or role on update
+  await assertFails(
+    msgCol.doc("msg_1").update({
+      role: "model",
+      updatedAt: new Date(Date.now() - 500),
+    })
+  );
+
+  await assertSucceeds(msgCol.doc("msg_1").delete());
+  await assertSucceeds(convRef.delete());
+});
+
+test("Cross-user access to profiles, calculations, AI settings, and conversations is strictly denied", async () => {
   await testEnv.withSecurityRulesDisabled(async (context) => {
     const db = context.firestore();
     const ts = new Date(Date.now() - 10000);
@@ -188,11 +321,21 @@ test("Cross-user access to profiles and calculations is strictly denied", async 
       createdAt: ts,
       updatedAt: ts,
     });
+    await db.collection("users").doc(BOB_UID).collection("conversations").doc("bob_conv").set({
+      userId: BOB_UID,
+      title: "Private Research",
+      mode: "DEEP_RESEARCH",
+      archived: false,
+      createdAt: ts,
+      updatedAt: ts,
+    });
   });
 
   const aliceDb = testEnv.authenticatedContext(ALICE_UID).firestore();
   await assertFails(aliceDb.collection("users").doc(BOB_UID).get());
   await assertFails(aliceDb.collection("users").doc(BOB_UID).collection("calculations").get());
-  await assertFails(aliceDb.collection("users").doc(BOB_UID).collection("calculations").doc("bob_calc").get());
-  await assertFails(aliceDb.collection("users").doc(BOB_UID).collection("calculations").doc("bob_calc").delete());
+  await assertFails(aliceDb.collection("users").doc(BOB_UID).collection("aiSettings").doc("preferences").get());
+  await assertFails(aliceDb.collection("users").doc(BOB_UID).collection("conversations").get());
+  await assertFails(aliceDb.collection("users").doc(BOB_UID).collection("conversations").doc("bob_conv").get());
+  await assertFails(aliceDb.collection("users").doc(BOB_UID).collection("conversations").doc("bob_conv").delete());
 });

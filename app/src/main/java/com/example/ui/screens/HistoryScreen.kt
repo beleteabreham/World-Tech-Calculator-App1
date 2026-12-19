@@ -1,6 +1,5 @@
 package com.example.ui.screens
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -42,11 +41,16 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.os.ConfigurationCompat
+import com.example.R
 import com.example.data.model.CalculationRecord
+import com.example.data.model.ToolCatalog
 import com.example.ui.state.UiState
 import com.example.ui.theme.DmMonoFontFamily
 import com.example.ui.theme.LocalNovaColors
@@ -69,8 +73,8 @@ fun HistoryScreen(
     if (showClearConfirm) {
         AlertDialog(
             onDismissRequest = { showClearConfirm = false },
-            title = { Text("Clear cloud history?") },
-            text = { Text("This deletes all saved calculations from your cloud account.") },
+            title = { Text(stringResource(R.string.history_clear_title)) },
+            text = { Text(stringResource(R.string.history_clear_body)) },
             confirmButton = {
                 TextButton(
                     onClick = {
@@ -78,12 +82,12 @@ fun HistoryScreen(
                         onClearAll()
                     }
                 ) {
-                    Text("Clear all", color = MaterialTheme.colorScheme.error)
+                    Text(stringResource(R.string.history_clear_confirm), color = MaterialTheme.colorScheme.error)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showClearConfirm = false }) {
-                    Text("Cancel")
+                    Text(stringResource(R.string.history_cancel))
                 }
             }
         )
@@ -113,14 +117,14 @@ fun HistoryScreen(
                         modifier = Modifier.size(16.dp)
                     )
                     Text(
-                        text = "CLOUD ACTIVITY",
+                        text = stringResource(R.string.history_eyebrow),
                         style = MaterialTheme.typography.labelSmall,
                         color = novaColors.mintAccent
                     )
                 }
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
-                    text = "Calculation history",
+                    text = stringResource(R.string.history_title),
                     style = MaterialTheme.typography.headlineMedium,
                     color = MaterialTheme.colorScheme.onBackground
                 )
@@ -135,7 +139,7 @@ fun HistoryScreen(
                 ) {
                     Icon(Icons.Rounded.FileDownload, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.width(6.dp))
-                    Text("CSV", style = MaterialTheme.typography.labelLarge)
+                    Text(stringResource(R.string.history_export_csv), style = MaterialTheme.typography.labelLarge)
                 }
                 OutlinedButton(
                     onClick = { showClearConfirm = true },
@@ -143,7 +147,7 @@ fun HistoryScreen(
                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
                     modifier = Modifier.testTag("history_clear_all")
                 ) {
-                    Text("Clear", style = MaterialTheme.typography.labelLarge)
+                    Text(stringResource(R.string.history_clear), style = MaterialTheme.typography.labelLarge)
                 }
             }
         }
@@ -156,11 +160,12 @@ fun HistoryScreen(
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             listOf(
-                "ALL" to "All",
-                "CALCULATOR" to "Calculator",
-                "CONVERTER" to "Converters",
-                "FINANCE" to "Finance",
-                "UTILITY" to "Utilities"
+                "ALL" to stringResource(R.string.history_filter_all),
+                "CALCULATOR" to stringResource(R.string.history_filter_calc),
+                "CONVERTER" to stringResource(R.string.history_filter_conv),
+                "FINANCE" to stringResource(R.string.history_filter_fin),
+                "UTILITY" to stringResource(R.string.history_filter_util),
+                "AI" to stringResource(R.string.history_filter_ai)
             ).forEach { (key, label) ->
                 FilterChip(
                     selected = selectedFilter == key,
@@ -220,12 +225,12 @@ fun HistoryScreen(
                                 modifier = Modifier.size(36.dp)
                             )
                             Text(
-                                text = "No saved calculations yet",
+                                text = stringResource(R.string.history_empty_title),
                                 style = MaterialTheme.typography.titleMedium,
                                 color = MaterialTheme.colorScheme.onSurface
                             )
                             Text(
-                                text = "Tap = on the calculator or run any tool to sync results to your Google cloud history.",
+                                text = stringResource(R.string.history_empty_body),
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = novaColors.mutedText
                             )
@@ -258,10 +263,20 @@ private fun HistoryItemCard(
     onDelete: () -> Unit
 ) {
     val novaColors = LocalNovaColors.current
-    val dateText = remember(record.createdAt) {
+    val context = LocalContext.current
+    val syncingLabel = stringResource(R.string.history_syncing)
+    val activeLocale = ConfigurationCompat.getLocales(context.resources.configuration)[0] ?: Locale.getDefault()
+    val dateText = remember(record.createdAt, syncingLabel, activeLocale) {
         record.createdAt?.toDate()?.let {
-            SimpleDateFormat("MMM d, HH:mm", Locale.getDefault()).format(it)
-        } ?: "Syncing…"
+            SimpleDateFormat("MMM d, HH:mm", activeLocale).format(it)
+        } ?: syncingLabel
+    }
+    val matchedTool = remember(record.toolId) { ToolCatalog.byId(record.toolId) }
+    val displayToolName = when {
+        matchedTool != null -> stringResource(matchedTool.nameRes)
+        record.toolId == "scientific" -> stringResource(R.string.nav_calculator)
+        record.toolId == "gemini_ai" -> stringResource(R.string.nav_ai)
+        else -> record.toolName
     }
 
     Surface(
@@ -285,7 +300,7 @@ private fun HistoryItemCard(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = record.toolName,
+                        text = displayToolName,
                         style = MaterialTheme.typography.labelLarge,
                         fontSize = 12.sp,
                         color = MaterialTheme.colorScheme.primary
@@ -318,7 +333,7 @@ private fun HistoryItemCard(
             ) {
                 Icon(
                     imageVector = Icons.Rounded.ContentCopy,
-                    contentDescription = "Copy result",
+                    contentDescription = stringResource(R.string.tool_copy_result),
                     tint = MaterialTheme.colorScheme.primary
                 )
             }
@@ -328,7 +343,7 @@ private fun HistoryItemCard(
             ) {
                 Icon(
                     imageVector = Icons.Rounded.DeleteOutline,
-                    contentDescription = "Delete entry",
+                    contentDescription = stringResource(R.string.history_delete_entry_cd),
                     tint = novaColors.mutedText
                 )
             }

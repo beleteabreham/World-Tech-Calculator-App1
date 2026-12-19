@@ -3,6 +3,7 @@ package com.example.ui.screens
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -19,9 +20,11 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -30,9 +33,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.R
 import com.example.data.model.ToolCatalog
 import com.example.data.model.ToolDescriptor
 import com.example.data.model.ToolSection
@@ -40,43 +45,42 @@ import com.example.ui.theme.LocalNovaColors
 
 @Composable
 fun ToolsGridScreen(
-    section: ToolSection,
+    selectedSection: ToolSection?,
     searchQuery: String,
+    onSelectSection: (ToolSection?) -> Unit,
     onOpenTool: (ToolDescriptor) -> Unit,
+    onOpenTranslator: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val novaColors = LocalNovaColors.current
     val trimmedQuery = searchQuery.trim().lowercase()
 
-    val filteredTools = if (trimmedQuery.isNotEmpty()) {
-        ToolCatalog.allTools.filter { tool ->
-            (tool.name + " " + tool.description + " " + tool.section.label)
-                .lowercase()
-                .contains(trimmedQuery)
-        }
-    } else {
-        ToolCatalog.allTools.filter { it.section == section }
+    val localizedEntries = ToolCatalog.allTools.map { tool ->
+        val locName = stringResource(tool.nameRes)
+        val locDesc = stringResource(tool.descriptionRes)
+        val locSection = stringResource(tool.section.labelRes)
+        Triple(tool, locName, locDesc to locSection)
     }
 
-    val eyebrow = when {
-        trimmedQuery.isNotEmpty() -> "SEARCH RESULTS"
-        section == ToolSection.CONVERTERS -> "UNIT CONVERSION"
-        section == ToolSection.FINANCE -> "MONEY & PLANNING"
-        else -> "MORE UTILITIES"
+    val filteredTools = if (trimmedQuery.isNotEmpty()) {
+        localizedEntries.filter { (tool, locName, descAndSection) ->
+            val (locDesc, locSection) = descAndSection
+            (locName + " " + locDesc + " " + locSection + " " + tool.name + " " + tool.description)
+                .lowercase()
+                .contains(trimmedQuery)
+        }.map { it.first }
+    } else if (selectedSection == null) {
+        ToolCatalog.allTools
+    } else {
+        ToolCatalog.allTools.filter { it.section == selectedSection }
     }
 
     val heading = when {
-        trimmedQuery.isNotEmpty() -> "Matching tools (${filteredTools.size})"
-        section == ToolSection.CONVERTERS -> "Converters"
-        section == ToolSection.FINANCE -> "Financial calculators"
-        else -> "More tools"
-    }
-
-    val subtitle = when {
-        trimmedQuery.isNotEmpty() -> "Showing all matching tools across Nova Calc."
-        section == ToolSection.CONVERTERS -> "Convert common measurements with clearly defined unit systems."
-        section == ToolSection.FINANCE -> "Estimates for budgeting. Confirm tax and lending terms with the relevant provider."
-        else -> "Dates, percentages, computing, and everyday utilities."
+        trimmedQuery.isNotEmpty() -> "${filteredTools.size}"
+        selectedSection == ToolSection.CONVERTERS -> stringResource(R.string.tools_converters)
+        selectedSection == ToolSection.FINANCE -> stringResource(R.string.tools_finance)
+        selectedSection == ToolSection.MORE_TOOLS -> stringResource(R.string.tools_more)
+        else -> stringResource(R.string.nav_tools)
     }
 
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
@@ -96,29 +100,88 @@ fun ToolsGridScreen(
             item(span = { GridItemSpan(columns) }) {
                 Column(
                     modifier = Modifier.padding(bottom = 4.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Surface(
-                        color = novaColors.accentTintBg,
-                        shape = RoundedCornerShape(7.dp)
-                    ) {
-                        Text(
-                            text = eyebrow,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp)
-                        )
-                    }
                     Text(
                         text = heading,
                         style = MaterialTheme.typography.headlineMedium,
                         color = MaterialTheme.colorScheme.onBackground
                     )
-                    Text(
-                        text = subtitle,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = novaColors.mutedText
-                    )
+
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        FilterChip(
+                            selected = selectedSection == null,
+                            onClick = { onSelectSection(null) },
+                            label = { Text(stringResource(R.string.tools_all)) }
+                        )
+                        FilterChip(
+                            selected = selectedSection == ToolSection.CONVERTERS,
+                            onClick = { onSelectSection(ToolSection.CONVERTERS) },
+                            label = { Text(stringResource(R.string.tools_converters)) }
+                        )
+                        FilterChip(
+                            selected = selectedSection == ToolSection.FINANCE,
+                            onClick = { onSelectSection(ToolSection.FINANCE) },
+                            label = { Text(stringResource(R.string.tools_finance)) }
+                        )
+                        FilterChip(
+                            selected = selectedSection == ToolSection.MORE_TOOLS,
+                            onClick = { onSelectSection(ToolSection.MORE_TOOLS) },
+                            label = { Text(stringResource(R.string.tools_more)) }
+                        )
+                    }
+
+                    if (trimmedQuery.isEmpty() && selectedSection == null) {
+                        Surface(
+                            shape = RoundedCornerShape(16.dp),
+                            color = novaColors.accentTintBg,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(16.dp))
+                                .clickable(onClick = onOpenTranslator)
+                                .border(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.4f), RoundedCornerShape(16.dp))
+                                .testTag("tools_open_translator_card")
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(14.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(38.dp)
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.16f)),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = "⇄",
+                                        color = MaterialTheme.colorScheme.primary,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 18.sp
+                                    )
+                                }
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = stringResource(R.string.translator_title),
+                                        style = MaterialTheme.typography.titleMedium,
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                    Text(
+                                        text = stringResource(R.string.translator_subtitle),
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        fontSize = 12.sp,
+                                        color = novaColors.mutedText
+                                    )
+                                }
+                            }
+                        }
+                    }
                 }
             }
 
@@ -137,12 +200,12 @@ fun ToolsGridScreen(
                             verticalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             Text(
-                                text = "No matching tools",
+                                text = stringResource(R.string.tools_empty_title),
                                 style = MaterialTheme.typography.titleMedium,
                                 color = MaterialTheme.colorScheme.onSurface
                             )
                             Text(
-                                text = "Try searching for length, loan, tax, temperature, or BMI.",
+                                text = stringResource(R.string.tools_empty_body),
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = novaColors.mutedText
                             )
@@ -203,20 +266,20 @@ private fun ToolCard(
                 }
 
                 Text(
-                    text = tool.section.label.uppercase(),
+                    text = stringResource(tool.section.labelRes).uppercase(),
                     style = MaterialTheme.typography.labelSmall,
                     color = novaColors.mutedText
                 )
             }
 
             Text(
-                text = tool.name,
+                text = stringResource(tool.nameRes),
                 style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.onSurface
             )
 
             Text(
-                text = tool.description,
+                text = stringResource(tool.descriptionRes),
                 style = MaterialTheme.typography.bodyMedium,
                 color = novaColors.mutedText,
                 minLines = 2
@@ -237,7 +300,7 @@ private fun ToolCard(
                     .testTag("open_tool_${tool.id}")
             ) {
                 Text(
-                    text = "Open tool",
+                    text = stringResource(R.string.tools_open),
                     style = MaterialTheme.typography.labelLarge
                 )
             }

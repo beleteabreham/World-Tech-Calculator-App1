@@ -49,7 +49,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
@@ -57,6 +59,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.example.R
 import com.example.data.model.ToolDescriptor
 import com.example.data.model.ToolKind
 import com.example.domain.conversions.TemperatureScale
@@ -77,6 +80,7 @@ fun ToolDialogScreen(
 ) {
     BackHandler(onBack = onDismiss)
 
+    val context = LocalContext.current
     val novaColors = LocalNovaColors.current
     var form by remember(tool.id) { mutableStateOf(ToolFormState.initialFor(tool, defaultCurrency)) }
     var output by remember(tool.id) { mutableStateOf<ToolOutput?>(null) }
@@ -114,14 +118,14 @@ fun ToolDialogScreen(
                             shape = RoundedCornerShape(7.dp)
                         ) {
                             Text(
-                                text = tool.section.label.uppercase(),
+                                text = stringResource(tool.section.labelRes).uppercase(),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.primary,
                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp)
                             )
                         }
                         Text(
-                            text = tool.name,
+                            text = stringResource(tool.nameRes),
                             style = MaterialTheme.typography.titleLarge,
                             color = MaterialTheme.colorScheme.onSurface
                         )
@@ -132,7 +136,7 @@ fun ToolDialogScreen(
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.Close,
-                            contentDescription = "Close tool",
+                            contentDescription = stringResource(R.string.tool_close_cd),
                             tint = MaterialTheme.colorScheme.onSurface
                         )
                     }
@@ -142,24 +146,26 @@ fun ToolDialogScreen(
                 ToolFormBody(
                     tool = tool,
                     form = form,
-                    onFormChange = { form = it }
+                    onFormChange = { form = it },
+                    onCopyResult = onCopyResult
                 )
 
                 // Actions
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
+                if (tool.kind !is ToolKind.FormulasKind) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
                     Button(
                         onClick = {
                             try {
-                                val res = executeToolComputation(tool, form)
+                                val res = executeToolComputation(tool, form, context.resources)
                                 output = res
                                 errorMessage = null
                                 onSaveCalculation(res.summary, res.primary, res.note)
                             } catch (e: Exception) {
                                 output = null
-                                errorMessage = e.message ?: "Invalid input."
+                                errorMessage = e.message ?: context.getString(R.string.err_invalid_input)
                             }
                         },
                         shape = RoundedCornerShape(12.dp),
@@ -176,24 +182,25 @@ fun ToolDialogScreen(
                             .testTag("calculate_tool_button")
                     ) {
                         Text(
-                            text = "Calculate",
+                            text = stringResource(R.string.tool_calculate),
                             style = MaterialTheme.typography.labelLarge,
-                            color = Color.White
+                            color = MaterialTheme.colorScheme.onPrimary
                         )
                     }
 
-                    OutlinedButton(
-                        onClick = {
-                            form = ToolFormState.initialFor(tool, defaultCurrency)
-                            output = null
-                            errorMessage = null
-                        },
-                        shape = RoundedCornerShape(12.dp),
-                        modifier = Modifier
-                            .height(48.dp)
-                            .testTag("reset_tool_button")
-                    ) {
-                        Text(text = "Reset", style = MaterialTheme.typography.labelLarge)
+                        OutlinedButton(
+                            onClick = {
+                                form = ToolFormState.initialFor(tool, defaultCurrency)
+                                output = null
+                                errorMessage = null
+                            },
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier
+                                .height(48.dp)
+                                .testTag("reset_tool_button")
+                        ) {
+                            Text(text = stringResource(R.string.tool_reset), style = MaterialTheme.typography.labelLarge)
+                        }
                     }
                 }
 
@@ -227,16 +234,20 @@ fun ToolDialogScreen(
 private fun ToolFormBody(
     tool: ToolDescriptor,
     form: ToolFormState,
-    onFormChange: (ToolFormState) -> Unit
+    onFormChange: (ToolFormState) -> Unit,
+    onCopyResult: (String) -> Unit
 ) {
     when (val kind = tool.kind) {
         is ToolKind.UnitKind -> {
-            val options = kind.category.units.map { it.key to "${it.label} (${it.symbol})" }
+            val options = kind.category.units.map { unit ->
+                val label = if (unit.labelRes != 0) stringResource(unit.labelRes) else unit.label
+                unit.key to "$label (${unit.symbol})"
+            }
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                NumericField("Amount", form.amount, { onFormChange(form.copy(amount = it)) }, "tool_amount")
+                NumericField(stringResource(R.string.tool_field_amount), form.amount, { onFormChange(form.copy(amount = it)) }, "tool_amount")
                 UnitPairRow(
-                    fromLabel = "From unit",
-                    toLabel = "To unit",
+                    fromLabel = stringResource(R.string.tool_field_from_unit),
+                    toLabel = stringResource(R.string.tool_field_to_unit),
                     fromValue = form.fromUnit,
                     toValue = form.toUnit,
                     options = options,
@@ -248,12 +259,18 @@ private fun ToolFormBody(
         }
         ToolKind.DataKind -> {
             val cat = if (form.dataSystem == "dataBinary") UnitCategory.DATA_BINARY else UnitCategory.DATA_DECIMAL
-            val options = cat.units.map { it.key to "${it.label} (${it.symbol})" }
+            val options = cat.units.map { unit ->
+                val label = if (unit.labelRes != 0) stringResource(unit.labelRes) else unit.label
+                unit.key to "$label (${unit.symbol})"
+            }
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 DropdownField(
-                    label = "Unit system",
+                    label = stringResource(R.string.tool_field_unit_system),
                     selectedKey = form.dataSystem,
-                    options = listOf("dataDecimal" to "Decimal SI (kB, MB, GB)", "dataBinary" to "Binary IEC (KiB, MiB, GiB)"),
+                    options = listOf(
+                        "dataDecimal" to stringResource(R.string.tool_data_si),
+                        "dataBinary" to stringResource(R.string.tool_data_iec)
+                    ),
                     onSelect = { sys ->
                         val nextCat = if (sys == "dataBinary") UnitCategory.DATA_BINARY else UnitCategory.DATA_DECIMAL
                         val nextFrom = nextCat.units.first().key
@@ -261,10 +278,10 @@ private fun ToolFormBody(
                         onFormChange(form.copy(dataSystem = sys, fromUnit = nextFrom, toUnit = nextTo))
                     }
                 )
-                NumericField("Amount", form.amount, { onFormChange(form.copy(amount = it)) }, "tool_amount")
+                NumericField(stringResource(R.string.tool_field_amount), form.amount, { onFormChange(form.copy(amount = it)) }, "tool_amount")
                 UnitPairRow(
-                    fromLabel = "From unit",
-                    toLabel = "To unit",
+                    fromLabel = stringResource(R.string.tool_field_from_unit),
+                    toLabel = stringResource(R.string.tool_field_to_unit),
                     fromValue = form.fromUnit,
                     toValue = form.toUnit,
                     options = options,
@@ -275,12 +292,12 @@ private fun ToolFormBody(
             }
         }
         ToolKind.TemperatureKind -> {
-            val options = TemperatureScale.entries.map { it.code to it.label }
+            val options = TemperatureScale.entries.map { it.code to stringResource(it.labelRes) }
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                NumericField("Temperature", form.amount, { onFormChange(form.copy(amount = it)) }, "tool_temp")
+                NumericField(stringResource(R.string.tool_field_temperature), form.amount, { onFormChange(form.copy(amount = it)) }, "tool_temp")
                 UnitPairRow(
-                    fromLabel = "From scale",
-                    toLabel = "To scale",
+                    fromLabel = stringResource(R.string.tool_field_from_scale),
+                    toLabel = stringResource(R.string.tool_field_to_scale),
                     fromValue = form.fromUnit,
                     toValue = form.toUnit,
                     options = options,
@@ -292,85 +309,97 @@ private fun ToolFormBody(
         }
         ToolKind.CurrencyKind -> {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                NumericField("Amount", form.amount, { onFormChange(form.copy(amount = it)) }, "tool_currency_amount")
+                NumericField(stringResource(R.string.tool_field_amount), form.amount, { onFormChange(form.copy(amount = it)) }, "tool_currency_amount")
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    TextFieldBox("From code", form.fromCurrency, { onFormChange(form.copy(fromCurrency = it.uppercase())) }, Modifier.weight(1f))
-                    TextFieldBox("To code", form.toCurrency, { onFormChange(form.copy(toCurrency = it.uppercase())) }, Modifier.weight(1f))
+                    TextFieldBox(stringResource(R.string.tool_field_from_code), form.fromCurrency, { onFormChange(form.copy(fromCurrency = it.uppercase())) }, Modifier.weight(1f))
+                    TextFieldBox(stringResource(R.string.tool_field_to_code), form.toCurrency, { onFormChange(form.copy(toCurrency = it.uppercase())) }, Modifier.weight(1f))
                 }
-                NumericField("Exchange rate (1 From = ? To)", form.rate, { onFormChange(form.copy(rate = it)) }, "tool_currency_rate")
+                NumericField(stringResource(R.string.tool_field_exchange_rate), form.rate, { onFormChange(form.copy(rate = it)) }, "tool_currency_rate")
             }
         }
         ToolKind.LoanKind -> {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    NumericField("Loan amount", form.principal, { onFormChange(form.copy(principal = it)) }, "loan_principal", Modifier.weight(1f))
-                    NumericField("Rate (%)", form.annualRate, { onFormChange(form.copy(annualRate = it)) }, "loan_rate", Modifier.weight(1f))
+                    NumericField(stringResource(R.string.tool_field_loan_amount), form.principal, { onFormChange(form.copy(principal = it)) }, "loan_principal", Modifier.weight(1f))
+                    NumericField(stringResource(R.string.tool_field_rate), form.annualRate, { onFormChange(form.copy(annualRate = it)) }, "loan_rate", Modifier.weight(1f))
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    NumericField("Duration (years)", form.years, { onFormChange(form.copy(years = it)) }, "loan_years", Modifier.weight(1f))
-                    NumericField("Extra / month", form.extraPayment, { onFormChange(form.copy(extraPayment = it)) }, "loan_extra", Modifier.weight(1f))
+                    NumericField(stringResource(R.string.tool_field_duration_years), form.years, { onFormChange(form.copy(years = it)) }, "loan_years", Modifier.weight(1f))
+                    NumericField(stringResource(R.string.tool_field_extra_month), form.extraPayment, { onFormChange(form.copy(extraPayment = it)) }, "loan_extra", Modifier.weight(1f))
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    NumericField("Upfront fees", form.upfrontFee, { onFormChange(form.copy(upfrontFee = it)) }, "loan_fee", Modifier.weight(1f))
-                    TextFieldBox("Currency", form.currencyCode, { onFormChange(form.copy(currencyCode = it.uppercase())) }, Modifier.weight(1f))
+                    NumericField(stringResource(R.string.tool_field_upfront_fees), form.upfrontFee, { onFormChange(form.copy(upfrontFee = it)) }, "loan_fee", Modifier.weight(1f))
+                    TextFieldBox(stringResource(R.string.tool_field_currency), form.currencyCode, { onFormChange(form.copy(currencyCode = it.uppercase())) }, Modifier.weight(1f))
                 }
             }
         }
         ToolKind.TaxKind -> {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    NumericField("Amount", form.amount, { onFormChange(form.copy(amount = it)) }, "tax_amount", Modifier.weight(1f))
-                    NumericField("Tax rate (%)", form.annualRate, { onFormChange(form.copy(annualRate = it)) }, "tax_rate", Modifier.weight(1f))
+                    NumericField(stringResource(R.string.tool_field_amount), form.amount, { onFormChange(form.copy(amount = it)) }, "tax_amount", Modifier.weight(1f))
+                    NumericField(stringResource(R.string.tool_field_tax_rate), form.annualRate, { onFormChange(form.copy(annualRate = it)) }, "tax_rate", Modifier.weight(1f))
                 }
                 DropdownField(
-                    label = "Mode",
+                    label = stringResource(R.string.tool_field_mode),
                     selectedKey = form.taxMode.name,
-                    options = listOf(TaxMode.ADD.name to "Add tax to price", TaxMode.INCLUDED.name to "Extract tax from total"),
+                    options = listOf(
+                        TaxMode.ADD.name to stringResource(R.string.tool_tax_add),
+                        TaxMode.INCLUDED.name to stringResource(R.string.tool_tax_included)
+                    ),
                     onSelect = { onFormChange(form.copy(taxMode = TaxMode.valueOf(it))) }
                 )
-                TextFieldBox("Currency code", form.currencyCode, { onFormChange(form.copy(currencyCode = it.uppercase())) })
+                TextFieldBox(stringResource(R.string.tool_field_currency_code), form.currencyCode, { onFormChange(form.copy(currencyCode = it.uppercase())) })
             }
         }
         ToolKind.TipKind -> {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    NumericField("Bill amount", form.bill, { onFormChange(form.copy(bill = it)) }, "tip_bill", Modifier.weight(1f))
-                    NumericField("Tip (%)", form.tipPercent, { onFormChange(form.copy(tipPercent = it)) }, "tip_percent", Modifier.weight(1f))
+                    NumericField(stringResource(R.string.tool_field_bill_amount), form.bill, { onFormChange(form.copy(bill = it)) }, "tip_bill", Modifier.weight(1f))
+                    NumericField(stringResource(R.string.tool_field_tip_pct), form.tipPercent, { onFormChange(form.copy(tipPercent = it)) }, "tip_percent", Modifier.weight(1f))
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    NumericField("Number of people", form.people, { onFormChange(form.copy(people = it)) }, "tip_people", Modifier.weight(1f))
-                    TextFieldBox("Currency", form.currencyCode, { onFormChange(form.copy(currencyCode = it.uppercase())) }, Modifier.weight(1f))
+                    NumericField(stringResource(R.string.tool_field_people), form.people, { onFormChange(form.copy(people = it)) }, "tip_people", Modifier.weight(1f))
+                    TextFieldBox(stringResource(R.string.tool_field_currency), form.currencyCode, { onFormChange(form.copy(currencyCode = it.uppercase())) }, Modifier.weight(1f))
                 }
             }
         }
         ToolKind.DiscountKind -> {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    NumericField("Original price", form.originalPrice, { onFormChange(form.copy(originalPrice = it)) }, "disc_price", Modifier.weight(1f))
-                    NumericField("Discount (%)", form.discountPercent, { onFormChange(form.copy(discountPercent = it)) }, "disc_percent", Modifier.weight(1f))
+                    NumericField(stringResource(R.string.tool_field_original_price), form.originalPrice, { onFormChange(form.copy(originalPrice = it)) }, "disc_price", Modifier.weight(1f))
+                    NumericField(stringResource(R.string.tool_field_discount_pct), form.discountPercent, { onFormChange(form.copy(discountPercent = it)) }, "disc_percent", Modifier.weight(1f))
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    NumericField("Additional tax (%)", form.additionalTaxPercent, { onFormChange(form.copy(additionalTaxPercent = it)) }, "disc_tax", Modifier.weight(1f))
-                    TextFieldBox("Currency", form.currencyCode, { onFormChange(form.copy(currencyCode = it.uppercase())) }, Modifier.weight(1f))
+                    NumericField(stringResource(R.string.tool_field_add_tax_pct), form.additionalTaxPercent, { onFormChange(form.copy(additionalTaxPercent = it)) }, "disc_tax", Modifier.weight(1f))
+                    TextFieldBox(stringResource(R.string.tool_field_currency), form.currencyCode, { onFormChange(form.copy(currencyCode = it.uppercase())) }, Modifier.weight(1f))
                 }
             }
         }
         ToolKind.PercentageKind -> {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 DropdownField(
-                    label = "Calculation",
+                    label = stringResource(R.string.tool_field_calculation),
                     selectedKey = form.percentageMode,
-                    options = listOf("of" to "Find X% of a value", "change" to "Percentage change"),
+                    options = listOf(
+                        "of" to stringResource(R.string.tool_pct_of),
+                        "change" to stringResource(R.string.tool_pct_change)
+                    ),
                     onSelect = { onFormChange(form.copy(percentageMode = it)) }
                 )
                 NumericField(
-                    label = if (form.percentageMode == "change") "Starting value" else "Value",
+                    label = stringResource(
+                        if (form.percentageMode == "change") R.string.tool_field_starting_value
+                        else R.string.tool_field_value
+                    ),
                     value = form.baseValue,
                     onValueChange = { onFormChange(form.copy(baseValue = it)) },
                     tag = "pct_base"
                 )
                 NumericField(
-                    label = if (form.percentageMode == "change") "New value" else "Percentage (%)",
+                    label = stringResource(
+                        if (form.percentageMode == "change") R.string.tool_field_new_value
+                        else R.string.tool_field_percentage
+                    ),
                     value = form.percentOrNewValue,
                     onValueChange = { onFormChange(form.copy(percentOrNewValue = it)) },
                     tag = "pct_second"
@@ -383,37 +412,42 @@ private fun ToolFormBody(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    TextFieldBox("Start date (YYYY-MM-DD)", form.startDate, { onFormChange(form.copy(startDate = it)) }, Modifier.weight(1f))
+                    TextFieldBox(stringResource(R.string.tool_field_start_date), form.startDate, { onFormChange(form.copy(startDate = it)) }, Modifier.weight(1f))
                     TextButton(onClick = { onFormChange(form.copy(startDate = UtilityEngine.todayIsoUtc())) }) {
-                        Text("Today")
+                        Text(stringResource(R.string.tool_today_btn))
                     }
                 }
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    TextFieldBox("End date (YYYY-MM-DD)", form.endDate, { onFormChange(form.copy(endDate = it)) }, Modifier.weight(1f))
+                    TextFieldBox(stringResource(R.string.tool_field_end_date), form.endDate, { onFormChange(form.copy(endDate = it)) }, Modifier.weight(1f))
                     TextButton(onClick = { onFormChange(form.copy(endDate = UtilityEngine.todayIsoUtc())) }) {
-                        Text("Today")
+                        Text(stringResource(R.string.tool_today_btn))
                     }
                 }
-                NumericField("Days to add / subtract (integer)", form.daysToAdd, { onFormChange(form.copy(daysToAdd = it)) }, "date_days")
+                NumericField(stringResource(R.string.tool_field_days_add), form.daysToAdd, { onFormChange(form.copy(daysToAdd = it)) }, "date_days")
             }
         }
         ToolKind.BaseKind -> {
-            val bases = listOf("2" to "Binary (2)", "8" to "Octal (8)", "10" to "Decimal (10)", "16" to "Hexadecimal (16)")
+            val bases = listOf(
+                "2" to stringResource(R.string.tool_base_bin),
+                "8" to stringResource(R.string.tool_base_oct),
+                "10" to stringResource(R.string.tool_base_dec),
+                "16" to stringResource(R.string.tool_base_hex)
+            )
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                TextFieldBox("Integer value", form.baseInput, { onFormChange(form.copy(baseInput = it)) })
+                TextFieldBox(stringResource(R.string.tool_field_integer_value), form.baseInput, { onFormChange(form.copy(baseInput = it)) })
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     DropdownField(
-                        label = "From base",
+                        label = stringResource(R.string.tool_field_from_base),
                         selectedKey = form.fromBase.toString(),
                         options = bases,
                         onSelect = { onFormChange(form.copy(fromBase = it.toInt())) },
                         modifier = Modifier.weight(1f)
                     )
                     DropdownField(
-                        label = "To base",
+                        label = stringResource(R.string.tool_field_to_base),
                         selectedKey = form.toBase.toString(),
                         options = bases,
                         onSelect = { onFormChange(form.copy(toBase = it.toInt())) },
@@ -424,8 +458,83 @@ private fun ToolFormBody(
         }
         ToolKind.BmiKind -> {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                NumericField("Weight (kg)", form.weightKg, { onFormChange(form.copy(weightKg = it)) }, "bmi_weight", Modifier.weight(1f))
-                NumericField("Height (cm)", form.heightCm, { onFormChange(form.copy(heightCm = it)) }, "bmi_height", Modifier.weight(1f))
+                NumericField(stringResource(R.string.tool_field_weight_kg), form.weightKg, { onFormChange(form.copy(weightKg = it)) }, "bmi_weight", Modifier.weight(1f))
+                NumericField(stringResource(R.string.tool_field_height_cm), form.heightCm, { onFormChange(form.copy(heightCm = it)) }, "bmi_height", Modifier.weight(1f))
+            }
+        }
+        ToolKind.FormulasKind -> {
+            val novaColors = LocalNovaColors.current
+            val query = form.formulaFilter.trim()
+            val formulaItems = com.example.domain.offline.OfflineCatalog.formulas.map { entry ->
+                val locTopic = if (entry.topicRes != 0) stringResource(entry.topicRes) else entry.topic
+                val locTitle = if (entry.titleRes != 0) stringResource(entry.titleRes) else entry.title
+                val locExpl = if (entry.explanationRes != 0) stringResource(entry.explanationRes) else entry.explanation
+                Triple(entry, locTopic, locTitle to locExpl)
+            }
+            val formulas = formulaItems.filter { (entry, locTopic, titleExpl) ->
+                val (locTitle, _) = titleExpl
+                query.isBlank() ||
+                    entry.topic.contains(query, ignoreCase = true) ||
+                    entry.title.contains(query, ignoreCase = true) ||
+                    locTopic.contains(query, ignoreCase = true) ||
+                    locTitle.contains(query, ignoreCase = true) ||
+                    entry.formula.contains(query, ignoreCase = true)
+            }
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                TextFieldBox(
+                    label = stringResource(R.string.tool_field_filter_formulas),
+                    value = form.formulaFilter,
+                    onValueChange = { onFormChange(form.copy(formulaFilter = it)) }
+                )
+                formulas.forEach { (entry, locTopic, titleExpl) ->
+                    val (locTitle, locExpl) = titleExpl
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = novaColors.panelInner,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(12.dp))
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = "${locTopic.uppercase()} • $locTitle",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                                IconButton(
+                                    onClick = { onCopyResult(entry.formula) }
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.ContentCopy,
+                                        contentDescription = stringResource(R.string.tool_copy_result),
+                                        tint = MaterialTheme.colorScheme.primary
+                                    )
+                                }
+                            }
+                            Text(
+                                text = entry.formula,
+                                fontFamily = DmMonoFontFamily,
+                                fontWeight = FontWeight.Medium,
+                                fontSize = 14.sp,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                text = locExpl,
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontSize = 12.sp,
+                                color = novaColors.mutedText
+                            )
+                        }
+                    }
+                }
             }
         }
     }
@@ -462,7 +571,7 @@ private fun UnitPairRow(
             ) {
                 Icon(
                     imageVector = Icons.Rounded.SwapHoriz,
-                    contentDescription = "Swap units",
+                    contentDescription = stringResource(R.string.tool_swap_units_cd),
                     tint = MaterialTheme.colorScheme.primary
                 )
             }
@@ -525,7 +634,7 @@ private fun ToolResultsSection(
 
         if (output.schedule.isNotEmpty()) {
             Text(
-                text = "Amortization schedule (${output.schedule.size} months)",
+                text = stringResource(R.string.tool_amort_title, output.schedule.size),
                 style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.onSurface
             )
@@ -552,7 +661,7 @@ private fun ToolResultsSection(
                 }
                 if (output.schedule.size > 60) {
                     Text(
-                        text = "Showing first 60 of ${output.schedule.size} months.",
+                        text = stringResource(R.string.tool_amort_showing_limit, output.schedule.size),
                         style = MaterialTheme.typography.bodyMedium,
                         fontSize = 11.sp,
                         color = novaColors.mutedText,
@@ -581,7 +690,7 @@ private fun ToolResultsSection(
         ) {
             Icon(Icons.Rounded.ContentCopy, contentDescription = null)
             Spacer(modifier = Modifier.width(8.dp))
-            Text("Copy result")
+            Text(stringResource(R.string.tool_copy_result))
         }
     }
 }
@@ -590,11 +699,11 @@ private fun ToolResultsSection(
 private fun ScheduleRowHeader() {
     val novaColors = LocalNovaColors.current
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text("Mo", style = MaterialTheme.typography.labelSmall, color = novaColors.mutedText, modifier = Modifier.width(46.dp))
-        Text("Payment", style = MaterialTheme.typography.labelSmall, color = novaColors.mutedText, textAlign = TextAlign.End, modifier = Modifier.width(92.dp))
-        Text("Principal", style = MaterialTheme.typography.labelSmall, color = novaColors.mutedText, textAlign = TextAlign.End, modifier = Modifier.width(92.dp))
-        Text("Interest", style = MaterialTheme.typography.labelSmall, color = novaColors.mutedText, textAlign = TextAlign.End, modifier = Modifier.width(92.dp))
-        Text("Balance", style = MaterialTheme.typography.labelSmall, color = novaColors.mutedText, textAlign = TextAlign.End, modifier = Modifier.width(104.dp))
+        Text(stringResource(R.string.tool_col_mo), style = MaterialTheme.typography.labelSmall, color = novaColors.mutedText, modifier = Modifier.width(46.dp))
+        Text(stringResource(R.string.tool_col_payment), style = MaterialTheme.typography.labelSmall, color = novaColors.mutedText, textAlign = TextAlign.End, modifier = Modifier.width(92.dp))
+        Text(stringResource(R.string.tool_col_principal), style = MaterialTheme.typography.labelSmall, color = novaColors.mutedText, textAlign = TextAlign.End, modifier = Modifier.width(92.dp))
+        Text(stringResource(R.string.tool_col_interest), style = MaterialTheme.typography.labelSmall, color = novaColors.mutedText, textAlign = TextAlign.End, modifier = Modifier.width(92.dp))
+        Text(stringResource(R.string.tool_col_balance), style = MaterialTheme.typography.labelSmall, color = novaColors.mutedText, textAlign = TextAlign.End, modifier = Modifier.width(104.dp))
     }
 }
 

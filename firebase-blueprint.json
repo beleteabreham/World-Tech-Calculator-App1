@@ -2,7 +2,7 @@
   "entities": {
     "UserProfile": {
       "title": "UserProfile",
-      "description": "Authenticated user preferences and profile settings for Nova Calc.",
+      "description": "Authenticated user preferences and profile settings for World Tech Calculator.",
       "type": "object",
       "properties": {
         "userId": {
@@ -27,15 +27,19 @@
           "enum": ["DEG", "RAD"],
           "description": "Preferred trigonometric angle unit."
         },
+        "languageCode": {
+          "type": "string",
+          "description": "Optional preferred BCP-47 language code or SYSTEM."
+        },
         "createdAt": {
           "type": "string",
           "format": "date-time",
-          "description": "Server timestamp when the profile was created. Clients must submit FieldValue.serverTimestamp()."
+          "description": "Server timestamp when the profile was created."
         },
         "updatedAt": {
           "type": "string",
           "format": "date-time",
-          "description": "Server timestamp when the profile was last updated. Clients must submit FieldValue.serverTimestamp()."
+          "description": "Server timestamp when the profile was last updated."
         }
       },
       "required": [
@@ -50,48 +54,21 @@
     },
     "CalculationRecord": {
       "title": "CalculationRecord",
-      "description": "A single scientific calculation, conversion, financial estimate, or utility computation synced to the cloud.",
+      "description": "A single scientific calculation, conversion, financial estimate, utility computation, or AI explanation synced to the cloud.",
       "type": "object",
       "properties": {
-        "userId": {
-          "type": "string",
-          "description": "Firebase Auth UID of the record owner."
-        },
+        "userId": { "type": "string" },
         "category": {
           "type": "string",
-          "enum": ["CALCULATOR", "CONVERTER", "FINANCE", "UTILITY"],
-          "description": "Module category that produced the calculation."
+          "enum": ["CALCULATOR", "CONVERTER", "FINANCE", "UTILITY", "AI"]
         },
-        "toolId": {
-          "type": "string",
-          "description": "Identifier of the calculator or tool (e.g., scientific, length, loan, bmi)."
-        },
-        "toolName": {
-          "type": "string",
-          "description": "Human-readable name of the tool."
-        },
-        "expression": {
-          "type": "string",
-          "description": "Summary of the input expression or parameters."
-        },
-        "result": {
-          "type": "string",
-          "description": "Formatted primary output value."
-        },
-        "note": {
-          "type": "string",
-          "description": "Optional context note for the calculation."
-        },
-        "createdAt": {
-          "type": "string",
-          "format": "date-time",
-          "description": "Server timestamp when the calculation was recorded. Clients must submit FieldValue.serverTimestamp()."
-        },
-        "updatedAt": {
-          "type": "string",
-          "format": "date-time",
-          "description": "Server timestamp when the calculation was last updated. Clients must submit FieldValue.serverTimestamp()."
-        }
+        "toolId": { "type": "string" },
+        "toolName": { "type": "string" },
+        "expression": { "type": "string" },
+        "result": { "type": "string" },
+        "note": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": [
         "userId",
@@ -103,20 +80,128 @@
         "createdAt",
         "updatedAt"
       ]
+    },
+    "AiUserPreferences": {
+      "title": "AiUserPreferences",
+      "description": "User AI assistant model routing, response personalization, and memory settings.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "modelChoice": {
+          "type": "string",
+          "enum": ["AUTO", "GEMINI_4_HYDROGEN", "GEMINI_3_8_FLASH", "GEMINI_3_5_FLASH_LITE", "GEMINI_4_ARGON", "OPENAI_GPT_4O", "OPENAI_GPT_4O_MINI"]
+        },
+        "defaultMode": {
+          "type": "string",
+          "enum": ["AUTO_MODE", "QUICK_ANSWER", "DEEP_THINKING", "DEEP_RESEARCH", "EXPERT_MODE"]
+        },
+        "responseLength": {
+          "type": "string",
+          "enum": ["CONCISE", "BALANCED", "DETAILED"]
+        },
+        "responseStyle": {
+          "type": "string",
+          "enum": ["STRUCTURED", "NATURAL", "TECHNICAL", "TUTOR"]
+        },
+        "memoryEnabled": { "type": "boolean" },
+        "autoVerifyMath": { "type": "boolean" },
+        "ttsAutoSpeak": { "type": "boolean" },
+        "memoryNotes": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId",
+        "modelChoice",
+        "defaultMode",
+        "responseLength",
+        "responseStyle",
+        "memoryEnabled",
+        "autoVerifyMath",
+        "ttsAutoSpeak",
+        "memoryNotes",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AiConversationRecord": {
+      "title": "AiConversationRecord",
+      "description": "AI assistant conversation thread metadata owned by a user.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "title": { "type": "string" },
+        "mode": {
+          "type": "string",
+          "enum": ["AUTO_MODE", "QUICK_ANSWER", "DEEP_THINKING", "DEEP_RESEARCH", "EXPERT_MODE"]
+        },
+        "archived": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "title", "mode", "archived", "createdAt", "updatedAt"]
+    },
+    "AiMessageRecord": {
+      "title": "AiMessageRecord",
+      "description": "Single message inside a user AI assistant conversation thread.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "conversationId": { "type": "string" },
+        "role": { "type": "string", "enum": ["user", "model"] },
+        "text": { "type": "string" },
+        "engineLabel": { "type": "string" },
+        "modelId": { "type": "string" },
+        "citationsJson": { "type": "string" },
+        "executedCodeJson": { "type": "string" },
+        "attachmentNamesJson": { "type": "string" },
+        "verificationNote": { "type": "string" },
+        "savedToHistory": { "type": "boolean" },
+        "clientOrderMillis": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId",
+        "conversationId",
+        "role",
+        "text",
+        "engineLabel",
+        "modelId",
+        "citationsJson",
+        "executedCodeJson",
+        "attachmentNamesJson",
+        "verificationNote",
+        "savedToHistory",
+        "clientOrderMillis",
+        "createdAt",
+        "updatedAt"
+      ]
     }
   },
   "firestore": {
     "/users/{userId}": {
-      "schema": {
-        "$ref": "#/entities/UserProfile"
-      },
+      "schema": { "$ref": "#/entities/UserProfile" },
       "description": "Per-user preferences and profile settings isolated by userId."
     },
     "/users/{userId}/calculations/{calcId}": {
-      "schema": {
-        "$ref": "#/entities/CalculationRecord"
-      },
+      "schema": { "$ref": "#/entities/CalculationRecord" },
       "description": "Cloud-synced calculation history subcollection belonging to a specific user."
+    },
+    "/users/{userId}/aiSettings/{settingId}": {
+      "schema": { "$ref": "#/entities/AiUserPreferences" },
+      "description": "Per-user AI personalization, routing, and memory settings."
+    },
+    "/users/{userId}/conversations/{conversationId}": {
+      "schema": { "$ref": "#/entities/AiConversationRecord" },
+      "description": "Per-user AI assistant conversation threads."
+    },
+    "/users/{userId}/conversations/{conversationId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/AiMessageRecord" },
+      "description": "Ordered AI assistant chat turns inside a user's conversation."
     }
   }
 }

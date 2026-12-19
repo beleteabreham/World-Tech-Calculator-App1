@@ -1,5 +1,14 @@
 package com.example
 
+import com.example.data.ai.AiModelChoice
+import com.example.data.ai.AiModelRouter
+import com.example.data.ai.AiPersonalizationConfig
+import com.example.data.ai.AiReasoningMode
+import com.example.data.ai.AiResponseLength
+import com.example.data.ai.AiResponseParser
+import com.example.data.ai.AiResponseStyle
+import com.example.data.ai.AiTaskIntent
+import com.example.data.ai.OpenAiService
 import com.example.domain.conversions.ConversionEngine
 import com.example.domain.conversions.TemperatureScale
 import com.example.domain.conversions.UnitCategory
@@ -8,8 +17,12 @@ import com.example.domain.finance.TaxMode
 import com.example.domain.math.AngleUnit
 import com.example.domain.math.MathEvaluator
 import com.example.domain.utilities.UtilityEngine
+import com.google.firebase.ai.type.TextPart
+import com.google.firebase.ai.type.ThinkingLevel
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import kotlin.math.PI
 
@@ -70,5 +83,127 @@ class NovaCalcEnginesTest {
         assertEquals("2D", UtilityEngine.convertBase("101101", 2, 16))
         val bmi = UtilityEngine.calculateBmi(70.0, 175.0)
         assertEquals("Healthy range", bmi.category)
+    }
+
+    @Test
+    fun aiRouter_optimizesQuickLatencyAndPreservesCapabilities() {
+        val quickGeneral = AiModelRouter.buildRoutePlan(
+            prompt = "Explain photosynthesis briefly",
+            mode = AiReasoningMode.QUICK_ANSWER,
+            personalization = AiPersonalizationConfig(modelChoice = AiModelChoice.AUTO),
+            hasAttachments = false
+        )
+        assertEquals("gemini-3.5-flash-lite", quickGeneral.primary.modelId)
+        assertEquals(ThinkingLevel.MINIMAL, quickGeneral.primary.thinkingLevel)
+
+        val quickMath = AiModelRouter.buildRoutePlan(
+            prompt = "Solve electric current I = V / R for 12V and unit price 45",
+            mode = AiReasoningMode.QUICK_ANSWER,
+            personalization = AiPersonalizationConfig(modelChoice = AiModelChoice.AUTO),
+            hasAttachments = false
+        )
+        assertEquals(AiTaskIntent.MATH_FINANCE, quickMath.intent)
+        assertEquals("gemini-3.5-flash-lite", quickMath.primary.modelId)
+        assertEquals(ThinkingLevel.MINIMAL, quickMath.primary.thinkingLevel)
+
+        val quickTranslate = AiModelRouter.buildRoutePlan(
+            prompt = "Translate good morning to Amharic",
+            mode = AiReasoningMode.QUICK_ANSWER,
+            personalization = AiPersonalizationConfig(modelChoice = AiModelChoice.AUTO),
+            hasAttachments = false
+        )
+        assertEquals(AiTaskIntent.MULTILINGUAL, quickTranslate.intent)
+        assertEquals("gemini-3.5-flash-lite", quickTranslate.primary.modelId)
+        assertEquals(ThinkingLevel.MINIMAL, quickTranslate.primary.thinkingLevel)
+
+        val deepThinking = AiModelRouter.buildRoutePlan(
+            prompt = "Solve integral of x^2",
+            mode = AiReasoningMode.DEEP_THINKING,
+            personalization = AiPersonalizationConfig(modelChoice = AiModelChoice.AUTO),
+            hasAttachments = false
+        )
+        assertEquals("gemini-4-hydrogen", deepThinking.primary.modelId)
+        assertEquals(ThinkingLevel.LOW, deepThinking.primary.thinkingLevel)
+
+        val expertCode = AiModelRouter.buildRoutePlan(
+            prompt = "Write a Kotlin binary search function",
+            mode = AiReasoningMode.EXPERT_MODE,
+            personalization = AiPersonalizationConfig(modelChoice = AiModelChoice.AUTO),
+            hasAttachments = false
+        )
+        assertFalse(expertCode.primary.enableCodeExecution)
+
+        val expertMath = AiModelRouter.buildRoutePlan(
+            prompt = "Compute eigenvalues of matrix",
+            mode = AiReasoningMode.EXPERT_MODE,
+            personalization = AiPersonalizationConfig(modelChoice = AiModelChoice.GEMINI_4_HYDROGEN),
+            hasAttachments = false
+        )
+        assertTrue(expertMath.primary.enableCodeExecution)
+
+        val sysPrompt = AiModelRouter.buildSystemInstruction(
+            mode = AiReasoningMode.QUICK_ANSWER,
+            personalization = AiPersonalizationConfig(
+                responseLength = AiResponseLength.CONCISE,
+                responseStyle = AiResponseStyle.TUTOR,
+                memoryEnabled = true,
+                memoryNotes = listOf("Use Ethiopian Birr examples")
+            ),
+            intent = AiTaskIntent.GENERAL_QA
+        )
+        val sysText = sysPrompt.parts.filterIsInstance<TextPart>().joinToString { it.text }
+        assertTrue(sysText.contains("ANTI-HALLUCINATION"))
+        assertTrue(sysText.contains("Use Ethiopian Birr examples"))
+        assertEquals("Gemini 3.5 Flash-Lite", AiResponseParser.formatProviderDisplayName("gemini-3.5-flash-lite"))
+    }
+
+    @Test
+    fun upgradeFeatures_autoModeRouting_formattingPrecisionAndGrouping_openAiGuards() {
+        // Default mode is AUTO_MODE
+        assertEquals(AiReasoningMode.AUTO_MODE, AiPersonalizationConfig().defaultMode)
+
+        // AUTO_MODE routes research synthesis vs quick QA vs deep STEM intelligently
+        val autoResearch = AiModelRouter.buildRoutePlan(
+            prompt = "What is the latest USD to ETB exchange rate today?",
+            mode = AiReasoningMode.AUTO_MODE,
+            personalization = AiPersonalizationConfig(modelChoice = AiModelChoice.AUTO),
+            hasAttachments = false
+        )
+        assertEquals(AiTaskIntent.WEB_RESEARCH, autoResearch.intent)
+        assertEquals("gemini-4-hydrogen", autoResearch.primary.modelId)
+
+        val autoQuick = AiModelRouter.buildRoutePlan(
+            prompt = "Convert 25 km to miles",
+            mode = AiReasoningMode.AUTO_MODE,
+            personalization = AiPersonalizationConfig(modelChoice = AiModelChoice.AUTO),
+            hasAttachments = false
+        )
+        assertEquals("gemini-3.5-flash-lite", autoQuick.primary.modelId)
+
+        val autoShortMath = AiModelRouter.buildRoutePlan(
+            prompt = "Solve differential equation y'' + 4y = 0",
+            mode = AiReasoningMode.AUTO_MODE,
+            personalization = AiPersonalizationConfig(modelChoice = AiModelChoice.AUTO),
+            hasAttachments = false
+        )
+        assertEquals("gemini-3.5-flash-lite", autoShortMath.primary.modelId)
+
+        val autoCoding = AiModelRouter.buildRoutePlan(
+            prompt = "Write a Kotlin algorithm function with Big-O complexity analysis",
+            mode = AiReasoningMode.AUTO_MODE,
+            personalization = AiPersonalizationConfig(modelChoice = AiModelChoice.AUTO),
+            hasAttachments = false
+        )
+        assertEquals("gemini-4-hydrogen", autoCoding.primary.modelId)
+
+        // Precision and digit grouping formatting
+        assertEquals("1234.57", MathEvaluator.formatResult(1234.5678, maxDecimals = 2, useGrouping = false))
+        assertEquals("1,234.57", MathEvaluator.formatResult(1234.5678, maxDecimals = 2, useGrouping = true))
+        assertEquals("1,000,000", MathEvaluator.formatResult(1_000_000.0, maxDecimals = 6, useGrouping = true))
+
+        // OpenAI configuration checks reject blanks and placeholders
+        assertFalse(OpenAiService.isConfigured(""))
+        assertFalse(OpenAiService.isConfigured("YOUR_OPENAI_KEY"))
+        assertTrue(OpenAiService.isConfigured("sk-proj-test-key"))
     }
 }

@@ -34,6 +34,12 @@ service cloud.firestore {
              data.defaultCurrency.matches('^[A-Z]{3}$') &&
              data.angleUnit is string &&
              data.angleUnit in ['DEG', 'RAD'] &&
+             (!('languageCode' in data) || (
+               data.languageCode is string &&
+               data.languageCode.size() >= 2 &&
+               data.languageCode.size() <= 16 &&
+               data.languageCode.matches('^(SYSTEM|[a-z]{2,3}(-[A-Za-z0-9]{2,4})?)$')
+             )) &&
              data.createdAt is timestamp &&
              data.createdAt <= request.time &&
              data.updatedAt is timestamp &&
@@ -44,7 +50,7 @@ service cloud.firestore {
       return data.userId is string &&
              data.userId == request.auth.uid &&
              data.category is string &&
-             data.category in ['CALCULATOR', 'CONVERTER', 'FINANCE', 'UTILITY'] &&
+             data.category in ['CALCULATOR', 'CONVERTER', 'FINANCE', 'UTILITY', 'AI'] &&
              data.toolId is string &&
              data.toolId.size() >= 1 &&
              data.toolId.size() <= 40 &&
@@ -64,6 +70,76 @@ service cloud.firestore {
              data.updatedAt <= request.time;
     }
 
+    function isValidAiMode(mode) {
+      return mode is string && mode in ['AUTO_MODE', 'QUICK_ANSWER', 'DEEP_THINKING', 'DEEP_RESEARCH', 'EXPERT_MODE'];
+    }
+
+    function isValidAiPreferences(data) {
+      return data.userId is string &&
+             data.userId == request.auth.uid &&
+             data.modelChoice is string &&
+             data.modelChoice in ['AUTO', 'GEMINI_4_HYDROGEN', 'GEMINI_3_8_FLASH', 'GEMINI_3_5_FLASH_LITE', 'GEMINI_4_ARGON', 'OPENAI_GPT_4O', 'OPENAI_GPT_4O_MINI'] &&
+             isValidAiMode(data.defaultMode) &&
+             data.responseLength is string &&
+             data.responseLength in ['CONCISE', 'BALANCED', 'DETAILED'] &&
+             data.responseStyle is string &&
+             data.responseStyle in ['STRUCTURED', 'NATURAL', 'TECHNICAL', 'TUTOR'] &&
+             data.memoryEnabled is bool &&
+             data.autoVerifyMath is bool &&
+             data.ttsAutoSpeak is bool &&
+             data.memoryNotes is list &&
+             data.memoryNotes.size() <= 30 &&
+             data.createdAt is timestamp &&
+             data.createdAt <= request.time &&
+             data.updatedAt is timestamp &&
+             data.updatedAt <= request.time;
+    }
+
+    function isValidConversation(data) {
+      return data.userId is string &&
+             data.userId == request.auth.uid &&
+             data.title is string &&
+             data.title.size() >= 1 &&
+             data.title.size() <= 120 &&
+             isValidAiMode(data.mode) &&
+             data.archived is bool &&
+             data.createdAt is timestamp &&
+             data.createdAt <= request.time &&
+             data.updatedAt is timestamp &&
+             data.updatedAt <= request.time;
+    }
+
+    function isValidAiMessage(data, convId) {
+      return data.userId is string &&
+             data.userId == request.auth.uid &&
+             data.conversationId is string &&
+             data.conversationId == convId &&
+             data.role is string &&
+             data.role in ['user', 'model'] &&
+             data.text is string &&
+             data.text.size() >= 1 &&
+             data.text.size() <= 20000 &&
+             data.engineLabel is string &&
+             data.engineLabel.size() <= 120 &&
+             data.modelId is string &&
+             data.modelId.size() <= 64 &&
+             data.citationsJson is string &&
+             data.citationsJson.size() <= 12000 &&
+             data.executedCodeJson is string &&
+             data.executedCodeJson.size() <= 12000 &&
+             data.attachmentNamesJson is string &&
+             data.attachmentNamesJson.size() <= 1000 &&
+             data.verificationNote is string &&
+             data.verificationNote.size() <= 1000 &&
+             data.savedToHistory is bool &&
+             data.clientOrderMillis is int &&
+             data.clientOrderMillis >= 0 &&
+             data.createdAt is timestamp &&
+             data.createdAt <= request.time &&
+             data.updatedAt is timestamp &&
+             data.updatedAt <= request.time;
+    }
+
     match /users/{userId} {
       allow get: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
 
@@ -71,7 +147,7 @@ service cloud.firestore {
                        isValidId(userId) &&
                        request.auth.uid == userId &&
                        incoming().keys().hasAll(['userId', 'displayName', 'appearanceMode', 'defaultCurrency', 'angleUnit', 'createdAt', 'updatedAt']) &&
-                       incoming().keys().hasOnly(['userId', 'displayName', 'appearanceMode', 'defaultCurrency', 'angleUnit', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'displayName', 'appearanceMode', 'defaultCurrency', 'angleUnit', 'languageCode', 'createdAt', 'updatedAt']) &&
                        isValidUserProfile(incoming());
 
       allow update: if isSignedIn() &&
@@ -80,12 +156,12 @@ service cloud.firestore {
                        isValidUserProfile(incoming()) &&
                        incoming().userId == existing().userId &&
                        incoming().createdAt == existing().createdAt &&
-                       incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'appearanceMode', 'defaultCurrency', 'angleUnit', 'updatedAt']);
+                       incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'appearanceMode', 'defaultCurrency', 'angleUnit', 'languageCode', 'updatedAt']);
 
       allow delete: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
 
       match /calculations/{calcId} {
-        allow list: if isSignedIn() && request.auth.uid == userId;
+        allow list: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
 
         allow get, delete: if isSignedIn() &&
                               isValidId(userId) &&
@@ -111,6 +187,87 @@ service cloud.firestore {
                          incoming().toolName == existing().toolName &&
                          incoming().createdAt == existing().createdAt &&
                          incoming().diff(existing()).affectedKeys().hasOnly(['expression', 'result', 'note', 'updatedAt']);
+      }
+
+      match /aiSettings/{settingId} {
+        allow get, delete: if isSignedIn() &&
+                              isValidId(userId) &&
+                              settingId == 'preferences' &&
+                              request.auth.uid == userId;
+
+        allow create: if isSignedIn() &&
+                         isValidId(userId) &&
+                         settingId == 'preferences' &&
+                         request.auth.uid == userId &&
+                         incoming().keys().hasAll(['userId', 'modelChoice', 'defaultMode', 'responseLength', 'responseStyle', 'memoryEnabled', 'autoVerifyMath', 'ttsAutoSpeak', 'memoryNotes', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'modelChoice', 'defaultMode', 'responseLength', 'responseStyle', 'memoryEnabled', 'autoVerifyMath', 'ttsAutoSpeak', 'memoryNotes', 'createdAt', 'updatedAt']) &&
+                         isValidAiPreferences(incoming());
+
+        allow update: if isSignedIn() &&
+                         isValidId(userId) &&
+                         settingId == 'preferences' &&
+                         request.auth.uid == userId &&
+                         isValidAiPreferences(incoming()) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['modelChoice', 'defaultMode', 'responseLength', 'responseStyle', 'memoryEnabled', 'autoVerifyMath', 'ttsAutoSpeak', 'memoryNotes', 'updatedAt']);
+      }
+
+      match /conversations/{convId} {
+        allow list: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+
+        allow get, delete: if isSignedIn() &&
+                              isValidId(userId) &&
+                              isValidId(convId) &&
+                              request.auth.uid == userId;
+
+        allow create: if isSignedIn() &&
+                         isValidId(userId) &&
+                         isValidId(convId) &&
+                         request.auth.uid == userId &&
+                         incoming().keys().hasAll(['userId', 'title', 'mode', 'archived', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'title', 'mode', 'archived', 'createdAt', 'updatedAt']) &&
+                         isValidConversation(incoming());
+
+        allow update: if isSignedIn() &&
+                         isValidId(userId) &&
+                         isValidId(convId) &&
+                         request.auth.uid == userId &&
+                         isValidConversation(incoming()) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['title', 'mode', 'archived', 'updatedAt']);
+
+        match /messages/{msgId} {
+          allow list: if isSignedIn() && isValidId(convId) && request.auth.uid == userId;
+
+          allow get, delete: if isSignedIn() &&
+                                isValidId(userId) &&
+                                isValidId(convId) &&
+                                isValidId(msgId) &&
+                                request.auth.uid == userId;
+
+          allow create: if isSignedIn() &&
+                           isValidId(userId) &&
+                           isValidId(convId) &&
+                           isValidId(msgId) &&
+                           request.auth.uid == userId &&
+                           incoming().keys().hasAll(['userId', 'conversationId', 'role', 'text', 'engineLabel', 'modelId', 'citationsJson', 'executedCodeJson', 'attachmentNamesJson', 'verificationNote', 'savedToHistory', 'clientOrderMillis', 'createdAt', 'updatedAt']) &&
+                           incoming().keys().hasOnly(['userId', 'conversationId', 'role', 'text', 'engineLabel', 'modelId', 'citationsJson', 'executedCodeJson', 'attachmentNamesJson', 'verificationNote', 'savedToHistory', 'clientOrderMillis', 'createdAt', 'updatedAt']) &&
+                           isValidAiMessage(incoming(), convId);
+
+          allow update: if isSignedIn() &&
+                           isValidId(userId) &&
+                           isValidId(convId) &&
+                           isValidId(msgId) &&
+                           request.auth.uid == userId &&
+                           isValidAiMessage(incoming(), convId) &&
+                           incoming().userId == existing().userId &&
+                           incoming().conversationId == existing().conversationId &&
+                           incoming().role == existing().role &&
+                           incoming().createdAt == existing().createdAt &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['savedToHistory', 'updatedAt']);
+        }
       }
     }
   }

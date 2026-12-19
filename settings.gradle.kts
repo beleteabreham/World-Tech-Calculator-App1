@@ -22,6 +22,6 @@ dependencyResolutionManagement {
   }
 }
 
-rootProject.name = "Nova Calc"
+rootProject.name = "World Tech Calculator"
 
 include(":app")
