@@ -18,7 +18,7 @@
 ## Architecture & Tech Stack
 
 - **UI**: Kotlin, Jetpack Compose, Material Design 3, adaptive layouts, centralized theme (`ui/theme/`).
-- **State & Concurrency**: MVVM (`NovaCalcViewModel`, `AiChatController`), Kotlin Coroutines, `StateFlow`, and `collectAsStateWithLifecycle()`.
+- **State & Concurrency**: MVVM (`WorldtechCalcViewModel`, `AiChatController`), Kotlin Coroutines, `StateFlow`, and `collectAsStateWithLifecycle()`.
 - **Cloud Backend**:
   - Firebase Authentication (Google Sign-In via Jetpack Credential Manager).
   - Cloud Firestore (named database configured via `R.string.firestore_database_id` in `app/src/main/res/values/firebase_applet_config.xml`).
@@ -57,7 +57,7 @@ All collections are isolated per authenticated user (`request.auth.uid == userId
 ## Project Structure
 
 ```text
-app/src/main/java/com/example/
+app/src/main/java/com/worldtech/
 ├── MainActivity.kt              # Entry point, App Check init, Auth/Guest gating
 ├── data/
 │   ├── ai/                      # AI model routing, services, codecs & parser
@@ -74,7 +74,7 @@ app/src/main/java/com/example/
 │   ├── auth/                    # Google Sign-In screen & Credential Manager helper
 │   ├── navigation/              # Adaptive app shell (NavigationBar / NavigationRail)
 │   ├── screens/                 # Calculator, Tools, AI, Translator, History, Support, Settings
-│   ├── state/                   # NovaCalcViewModel & AiChatController
+│   ├── state/                   # WorldtechCalcViewModel & AiChatController
 │   └── theme/                   # Material 3 colors, typography & shapes
 └── util/                        # Preferences, language, network, notifications & voice helpers
 ```

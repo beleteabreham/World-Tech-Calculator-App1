@@ -239,7 +239,7 @@ service cloud.firestore {
                          incoming().diff(existing()).affectedKeys().hasOnly(['title', 'mode', 'archived', 'updatedAt']);
 
         match /messages/{msgId} {
-          allow list: if isSignedIn() && isValidId(convId) && request.auth.uid == userId;
+          allow list: if isSignedIn() && isValidId(userId) && isValidId(convId) && request.auth.uid == userId;
 
           allow get, delete: if isSignedIn() &&
                                 isValidId(userId) &&
