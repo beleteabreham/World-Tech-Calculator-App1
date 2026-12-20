@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Build
 import androidx.compose.material.icons.outlined.Calculate
@@ -92,6 +93,7 @@ import com.worldtech.R
 import com.worldtech.ui.auth.signOut
 import com.worldtech.ui.screens.AiAssistantScreen
 import com.worldtech.ui.screens.CalculatorScreen
+import com.worldtech.ui.screens.FinanceTrendsScreen
 import com.worldtech.ui.screens.HistoryScreen
 import com.worldtech.ui.screens.SettingsDialog
 import com.worldtech.ui.screens.SupportScreen
@@ -130,6 +132,8 @@ fun WorldtechCalcApp(
     val worldtechColors = LocalWorldtechColors.current
 
     val destination by viewModel.destination.collectAsStateWithLifecycle()
+    val trendsOrigin by viewModel.trendsOrigin.collectAsStateWithLifecycle()
+    val effectiveNavDestination = if (destination == AppDestination.FINANCE_TRENDS) trendsOrigin else destination
     val activeTool by viewModel.activeTool.collectAsStateWithLifecycle()
     val appearanceMode by viewModel.appearanceMode.collectAsStateWithLifecycle()
     val languageCode by viewModel.languageCode.collectAsStateWithLifecycle()
@@ -157,11 +161,13 @@ fun WorldtechCalcApp(
     }
 
     BackHandler(enabled = showSearchBar || destination != AppDestination.CALCULATOR) {
-        if (showSearchBar) {
-            showSearchBar = false
-            viewModel.updateSearchQuery("")
-        } else {
-            viewModel.selectDestination(AppDestination.CALCULATOR)
+        when {
+            showSearchBar -> {
+                showSearchBar = false
+                viewModel.updateSearchQuery("")
+            }
+            destination == AppDestination.FINANCE_TRENDS -> viewModel.navigateBackFromTrends()
+            else -> viewModel.selectDestination(AppDestination.CALCULATOR)
         }
     }
 
@@ -195,7 +201,7 @@ fun WorldtechCalcApp(
                     )
 
                     navTabs.forEach { tab ->
-                        val selected = destination == tab.destination
+                        val selected = effectiveNavDestination == tab.destination
                         val tabLabel = stringResource(tab.labelRes)
                         NavigationRailItem(
                             selected = selected,
@@ -226,12 +232,26 @@ fun WorldtechCalcApp(
                                 containerColor = MaterialTheme.colorScheme.background,
                                 titleContentColor = MaterialTheme.colorScheme.onBackground
                             ),
+                            navigationIcon = {
+                                if (destination == AppDestination.FINANCE_TRENDS) {
+                                    IconButton(
+                                        onClick = { viewModel.navigateBackFromTrends() },
+                                        modifier = Modifier.testTag("trends_back_button")
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                                            contentDescription = stringResource(R.string.trends_back_cd),
+                                            tint = MaterialTheme.colorScheme.onBackground
+                                        )
+                                    }
+                                }
+                            },
                             title = {
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                                 ) {
-                                    if (!useRail) {
+                                    if (!useRail && destination != AppDestination.FINANCE_TRENDS) {
                                         SampledDrawableImage(
                                             resId = R.drawable.img_gold_launcher_1797390231844,
                                             contentDescription = appName,
@@ -442,7 +462,7 @@ fun WorldtechCalcApp(
                             )
                         ) {
                             navTabs.forEach { tab ->
-                                val selected = destination == tab.destination
+                                val selected = effectiveNavDestination == tab.destination
                                 val tabLabel = stringResource(tab.labelRes)
                                 NavigationBarItem(
                                     selected = selected,
@@ -498,6 +518,10 @@ fun WorldtechCalcApp(
                             onToggleAnnouncementsNotifications = { viewModel.toggleAnnouncementsNotifications(it) },
                             onCopyLink = copyToClipboard,
                             onShowMessage = { viewModel.emitToast(it) }
+                        )
+                        AppDestination.FINANCE_TRENDS -> FinanceTrendsRoute(
+                            viewModel = viewModel,
+                            onCopyResult = copyToClipboard
                         )
                     }
                 }
@@ -624,7 +648,8 @@ private fun ToolsRoute(viewModel: WorldtechCalcViewModel) {
         searchQuery = searchQuery,
         onSelectSection = { viewModel.selectToolSection(it) },
         onOpenTool = { viewModel.openTool(it) },
-        onOpenTranslator = { viewModel.openTranslatorTab() }
+        onOpenTranslator = { viewModel.openTranslatorTab() },
+        onOpenFinanceTrends = { viewModel.openFinanceTrends() }
     )
 }
 
@@ -717,7 +742,26 @@ private fun HistoryRoute(
         onCopyResult = onCopyResult,
         onDeleteRecord = { viewModel.deleteCalculation(it) },
         onClearAll = { viewModel.clearAllHistory() },
-        onExportCsv = { viewModel.exportHistoryCsv(context) }
+        onExportCsv = { viewModel.exportHistoryCsv(context) },
+        onOpenFinanceTrends = { viewModel.openFinanceTrends() }
+    )
+}
+
+@Composable
+private fun FinanceTrendsRoute(
+    viewModel: WorldtechCalcViewModel,
+    onCopyResult: (String) -> Unit
+) {
+    val historyState by viewModel.historyState.collectAsStateWithLifecycle()
+    val appSettings by viewModel.appSettings.collectAsStateWithLifecycle()
+    FinanceTrendsScreen(
+        historyState = historyState,
+        currencyCode = viewModel.currentDefaultCurrency(),
+        monthlyBudgetTarget = appSettings.monthlyBudgetTarget,
+        onSaveBudgetTarget = { viewModel.updateMonthlyBudgetTarget(it) },
+        onOpenFinanceTools = { viewModel.openFinanceToolsSection() },
+        onCopyResult = onCopyResult,
+        onBack = { viewModel.navigateBackFromTrends() }
     )
 }
 

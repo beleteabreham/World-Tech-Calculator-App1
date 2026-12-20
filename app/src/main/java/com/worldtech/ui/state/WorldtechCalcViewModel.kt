@@ -89,7 +89,8 @@ enum class AppDestination(@StringRes val titleRes: Int) {
     TOOLS(R.string.nav_tools),
     AI(R.string.nav_ai),
     HISTORY(R.string.nav_history),
-    SUPPORT(R.string.nav_support)
+    SUPPORT(R.string.nav_support),
+    FINANCE_TRENDS(R.string.trends_title)
 }
 
 class WorldtechCalcViewModel(
@@ -130,6 +131,9 @@ class WorldtechCalcViewModel(
             ?: AppDestination.CALCULATOR
     )
     val destination: StateFlow<AppDestination> = _destination.asStateFlow()
+
+    private val _trendsOrigin = MutableStateFlow(AppDestination.TOOLS)
+    val trendsOrigin: StateFlow<AppDestination> = _trendsOrigin.asStateFlow()
 
     private val _selectedToolSection = MutableStateFlow<ToolSection?>(null)
     val selectedToolSection: StateFlow<ToolSection?> = _selectedToolSection.asStateFlow()
@@ -396,6 +400,28 @@ class WorldtechCalcViewModel(
             refreshAiTrialStatus(startIfUnstarted = true)
         }
         _destination.value = dest
+    }
+
+    fun openFinanceTrends() {
+        val current = _destination.value
+        if (current != AppDestination.FINANCE_TRENDS) {
+            _trendsOrigin.value = current
+        }
+        _destination.value = AppDestination.FINANCE_TRENDS
+    }
+
+    fun navigateBackFromTrends() {
+        val origin = _trendsOrigin.value
+        _destination.value = if (origin == AppDestination.FINANCE_TRENDS) {
+            AppDestination.TOOLS
+        } else {
+            origin
+        }
+    }
+
+    fun openFinanceToolsSection() {
+        _selectedToolSection.value = ToolSection.FINANCE
+        _destination.value = AppDestination.TOOLS
     }
 
     fun openTranslatorTab() {
@@ -959,6 +985,11 @@ class WorldtechCalcViewModel(
 
     fun toggleAnnouncementsNotifications(enabled: Boolean) {
         preferencesManager?.update { it.copy(announcementsNotifications = enabled) }
+    }
+
+    fun updateMonthlyBudgetTarget(target: Double) {
+        val clean = if (target.isFinite() && target >= 0.0) target else 0.0
+        preferencesManager?.update { it.copy(monthlyBudgetTarget = clean) }
     }
 
     fun refreshStorageStats() {

@@ -45,7 +45,8 @@ data class AppSettingsState(
     val measurementSystem: MeasurementSystem = MeasurementSystem.METRIC,
     val autoSaveHistory: Boolean = true,
     val appUpdatesNotifications: Boolean = true,
-    val announcementsNotifications: Boolean = true
+    val announcementsNotifications: Boolean = true,
+    val monthlyBudgetTarget: Double = 0.0
 )
 
 data class StorageStats(
@@ -87,7 +88,10 @@ class AppPreferencesManager(context: Context) {
             measurementSystem = MeasurementSystem.fromWireName(prefs.getString(KEY_MEASUREMENT_SYSTEM, null)),
             autoSaveHistory = prefs.getBoolean(KEY_AUTO_SAVE_HISTORY, true),
             appUpdatesNotifications = prefs.getBoolean(KEY_NOTIF_UPDATES, true),
-            announcementsNotifications = prefs.getBoolean(KEY_NOTIF_ANNOUNCEMENTS, true)
+            announcementsNotifications = prefs.getBoolean(KEY_NOTIF_ANNOUNCEMENTS, true),
+            monthlyBudgetTarget = prefs.getString(KEY_MONTHLY_BUDGET, "0")
+                ?.toDoubleOrNull()
+                ?.takeIf { it.isFinite() && it >= 0.0 } ?: 0.0
         )
     }
 
@@ -101,6 +105,11 @@ class AppPreferencesManager(context: Context) {
         val cleanAngle = next.angleUnit.takeIf { it in setOf("DEG", "RAD") } ?: "DEG"
         val cleanTab = next.defaultStartupTab.takeIf { it in VALID_STARTUP_TABS } ?: "CALCULATOR"
         val cleanPrecision = next.decimalPrecision.coerceIn(2, 12)
+        val cleanBudget = if (next.monthlyBudgetTarget.isFinite() && next.monthlyBudgetTarget >= 0.0) {
+            next.monthlyBudgetTarget
+        } else {
+            0.0
+        }
 
         val sanitized = next.copy(
             appearanceMode = cleanAppearance,
@@ -108,7 +117,8 @@ class AppPreferencesManager(context: Context) {
             defaultStartupTab = cleanTab,
             defaultCurrency = cleanCurrency,
             angleUnit = cleanAngle,
-            decimalPrecision = cleanPrecision
+            decimalPrecision = cleanPrecision,
+            monthlyBudgetTarget = cleanBudget
         )
 
         prefs.edit()
@@ -124,6 +134,7 @@ class AppPreferencesManager(context: Context) {
             .putBoolean(KEY_AUTO_SAVE_HISTORY, sanitized.autoSaveHistory)
             .putBoolean(KEY_NOTIF_UPDATES, sanitized.appUpdatesNotifications)
             .putBoolean(KEY_NOTIF_ANNOUNCEMENTS, sanitized.announcementsNotifications)
+            .putString(KEY_MONTHLY_BUDGET, sanitized.monthlyBudgetTarget.toString())
             .apply()
 
         _state.value = sanitized
@@ -169,6 +180,7 @@ class AppPreferencesManager(context: Context) {
         private const val KEY_AUTO_SAVE_HISTORY = "auto_save_history"
         private const val KEY_NOTIF_UPDATES = "notif_app_updates"
         private const val KEY_NOTIF_ANNOUNCEMENTS = "notif_announcements"
+        private const val KEY_MONTHLY_BUDGET = "monthly_budget_target"
 
         val VALID_STARTUP_TABS = setOf("CALCULATOR", "TOOLS", "AI", "HISTORY", "SUPPORT")
     }

@@ -22,9 +22,12 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ShowChart
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -50,6 +53,7 @@ fun ToolsGridScreen(
     onSelectSection: (ToolSection?) -> Unit,
     onOpenTool: (ToolDescriptor) -> Unit,
     onOpenTranslator: () -> Unit,
+    onOpenFinanceTrends: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val worldtechColors = LocalWorldtechColors.current
@@ -174,6 +178,53 @@ fun ToolsGridScreen(
                                     )
                                     Text(
                                         text = stringResource(R.string.translator_subtitle),
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        fontSize = 12.sp,
+                                        color = worldtechColors.mutedText
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    if (trimmedQuery.isEmpty() && (selectedSection == null || selectedSection == ToolSection.FINANCE)) {
+                        Surface(
+                            shape = RoundedCornerShape(16.dp),
+                            color = worldtechColors.accentTintBg,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(16.dp))
+                                .clickable(onClick = onOpenFinanceTrends)
+                                .border(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.4f), RoundedCornerShape(16.dp))
+                                .testTag("tools_open_finance_trends")
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(14.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(38.dp)
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.16f)),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.AutoMirrored.Rounded.ShowChart,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                }
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = stringResource(R.string.trends_open_card_title),
+                                        style = MaterialTheme.typography.titleMedium,
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                    Text(
+                                        text = stringResource(R.string.trends_open_card_desc),
                                         style = MaterialTheme.typography.bodyMedium,
                                         fontSize = 12.sp,
                                         color = worldtechColors.mutedText

@@ -19,6 +19,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ShowChart
 import androidx.compose.material.icons.rounded.CloudDone
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.DeleteOutline
@@ -64,6 +65,7 @@ fun HistoryScreen(
     onDeleteRecord: (String) -> Unit,
     onClearAll: () -> Unit,
     onExportCsv: () -> Unit,
+    onOpenFinanceTrends: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val worldtechColors = LocalWorldtechColors.current
@@ -130,7 +132,20 @@ fun HistoryScreen(
                 )
             }
 
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.horizontalScroll(rememberScrollState())
+            ) {
+                OutlinedButton(
+                    onClick = onOpenFinanceTrends,
+                    shape = RoundedCornerShape(10.dp),
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                    modifier = Modifier.testTag("history_open_trends")
+                ) {
+                    Icon(Icons.AutoMirrored.Rounded.ShowChart, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(stringResource(R.string.trends_button_short), style = MaterialTheme.typography.labelLarge)
+                }
                 OutlinedButton(
                     onClick = onExportCsv,
                     shape = RoundedCornerShape(10.dp),
